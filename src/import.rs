@@ -271,7 +271,7 @@ mod tests {
             },
             channels: vec![1, 2],
             quotes: vec![("q".into(), "a".into())],
-            answers: vec!["Ano".into(), "Ne".into()],
+            answers: vec!["Možná".into(), "Ne".into()],
         };
         let mut conn = pool.acquire().await.unwrap();
 
