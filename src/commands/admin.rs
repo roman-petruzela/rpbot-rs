@@ -1,4 +1,4 @@
-//! Bot administration commands: `/backup`, `/log`, `/channel`.
+//! Bot administration commands: `/backup`, `/log`, `/channel`, `/roleall`.
 //!
 //! Every command here has `category = "admin"`, which exempts it from the channel allowlist.
 
@@ -181,6 +181,125 @@ async fn channel_list(ctx: Context<'_>) -> Result<(), Error> {
     } else {
         format!("Povolené kanály: {}.", channel_mentions(&ids))
     };
+    ctx.send(CreateReply::default().content(content).ephemeral(true))
+        .await?;
+    Ok(())
+}
+
+/// Discord's page size limit for listing guild members.
+const MEMBERS_PAGE: u64 = 1000;
+
+/// Přidá roli všem členům serveru (kromě botů).
+// Lists members over HTTP page by page instead of the GUILD_MEMBERS gateway intent, so no
+// member cache is kept. The endpoint still needs "Server Members Intent" in the Developer Portal.
+// shortcut: no guard against two runs at once (the second one only skips); add one if it hurts.
+#[poise::command(
+    slash_command,
+    category = "admin",
+    guild_only,
+    required_permissions = "ADMINISTRATOR",
+    default_member_permissions = "ADMINISTRATOR",
+    required_bot_permissions = "MANAGE_ROLES"
+)]
+pub async fn roleall(
+    ctx: Context<'_>,
+    #[description = "Role, kterou dostanou všichni členové"] role: serenity::Role,
+) -> Result<(), Error> {
+    let guild_id = ctx
+        .guild_id()
+        .context("guild-only command without a guild")?;
+    // Assigning roles takes long on big servers, Discord's reply deadline is 3 s.
+    ctx.defer_ephemeral().await?;
+    if role.managed || role.id.get() == guild_id.get() {
+        return reply(
+            ctx,
+            "Tuto roli nelze přidělit (spravuje ji integrace, nebo je to @everyone).",
+        )
+        .await;
+    }
+    let bot_id = ctx.cache().current_user().id;
+    let bot_member = guild_id.member(ctx, bot_id).await?;
+    let bot_top = {
+        let guild = ctx.guild().context("guild is not cached")?;
+        bot_member
+            .roles
+            .iter()
+            .filter_map(|id| guild.roles.get(id))
+            .map(|role| role.position)
+            .max()
+            .unwrap_or(0)
+    };
+    if role.position >= bot_top {
+        return reply(
+            ctx,
+            "Tuto roli nemohu přidělit: je stejně vysoko nebo výš než moje nejvyšší role.",
+        )
+        .await;
+    }
+
+    let reason = format!("/roleall by {}", ctx.author().name);
+    let (mut added, mut skipped, mut failed) = (0, 0, 0);
+    let mut after = None;
+    loop {
+        let page = match guild_id.members(ctx, Some(MEMBERS_PAGE), after).await {
+            Ok(page) => page,
+            Err(err) if after.is_none() && is_forbidden(&err) => {
+                tracing::warn!(%guild_id, "cannot list members: {err}");
+                return reply(
+                    ctx,
+                    "Nemohu načíst seznam členů. Zapni „Server Members Intent“ v Discord Developer Portalu (Bot → Privileged Gateway Intents).",
+                )
+                .await;
+            }
+            Err(err) => return Err(err.into()),
+        };
+        let full_page = page.len() as u64 == MEMBERS_PAGE;
+        after = page.last().map(|member| member.user.id);
+        for member in page {
+            if member.user.bot {
+                continue;
+            }
+            if member.roles.contains(&role.id) {
+                skipped += 1;
+                continue;
+            }
+            // Rate limits are handled by serenity, it waits instead of failing.
+            match ctx
+                .http()
+                .add_member_role(guild_id, member.user.id, role.id, Some(&reason))
+                .await
+            {
+                Ok(()) => added += 1,
+                Err(err) => {
+                    failed += 1;
+                    tracing::warn!(%guild_id, user = %member.user.id, "cannot add role: {err}");
+                }
+            }
+        }
+        if !full_page {
+            break;
+        }
+    }
+
+    let summary = format!("Přidáno: **{added}**, už měli: **{skipped}**, neúspěšné: **{failed}**.");
+    tracing::info!(%guild_id, role = %role.id, added, skipped, failed, "roleall finished");
+    guild_log::send(
+        ctx,
+        format!(
+            "{} přidal roli {} všem členům. {summary}",
+            ctx.author().mention(),
+            role.mention()
+        ),
+    );
+    // After 15 minutes the interaction token expires; the result is still in the log channel.
+    reply(ctx, &format!("Hotovo. {summary}")).await
+}
+
+fn is_forbidden(err: &serenity::Error) -> bool {
+    matches!(err, serenity::Error::Http(http) if http.status_code() == Some(serenity::StatusCode::FORBIDDEN))
+}
+
+async fn reply(ctx: Context<'_>, content: &str) -> Result<(), Error> {
     ctx.send(CreateReply::default().content(content).ephemeral(true))
         .await?;
     Ok(())
