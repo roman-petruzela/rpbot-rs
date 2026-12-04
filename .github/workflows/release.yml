@@ -9,6 +9,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # sqlx query macros use the committed .sqlx/ data instead of a live database.
+  SQLX_OFFLINE: "true"
 
 jobs:
   build-x86_64-gnu:
@@ -38,7 +40,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build in Alpine
         run: |
-          docker run --rm -v "$PWD:/src" -w /src -e TARGET -e GITHUB_REF_NAME alpine:3.22 sh -euc '
+          docker run --rm -v "$PWD:/src" -w /src -e TARGET -e GITHUB_REF_NAME -e SQLX_OFFLINE alpine:3.22 sh -euc '
             apk add --no-cache bash build-base curl
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
             . "$HOME/.cargo/env"
