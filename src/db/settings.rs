@@ -38,6 +38,30 @@ pub async fn merge(
     Ok(())
 }
 
+/// All settings of a guild; every value is `None` when the guild has no row yet.
+pub async fn get(executor: impl SqliteExecutor<'_>, guild_id: i64) -> sqlx::Result<GuildSettings> {
+    let settings = sqlx::query_as!(
+        GuildSettings,
+        "SELECT log_channel_id, auto_role_id, voice_trigger_channel_id, voice_name_template
+         FROM guild_settings WHERE guild_id = ?",
+        guild_id,
+    )
+    .fetch_optional(executor)
+    .await?;
+    Ok(settings.unwrap_or_default())
+}
+
+/// Unsets the auto-role.
+pub async fn clear_auto_role(executor: impl SqliteExecutor<'_>, guild_id: i64) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE guild_settings SET auto_role_id = NULL WHERE guild_id = ?",
+        guild_id,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
 /// The guild's log channel, if one is set.
 pub async fn log_channel(
     executor: impl SqliteExecutor<'_>,
@@ -106,5 +130,24 @@ mod tests {
         assert_eq!(log_channel(&pool, 1).await.unwrap(), Some(10));
         clear_log_channel(&pool, 1, 10).await.unwrap();
         assert_eq!(log_channel(&pool, 1).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn get_and_clear_auto_role() {
+        let pool = test_pool().await;
+        assert_eq!(get(&pool, 1).await.unwrap(), GuildSettings::default());
+
+        let settings = GuildSettings {
+            auto_role_id: Some(5),
+            voice_name_template: Some("Room {name}".to_owned()),
+            ..Default::default()
+        };
+        merge(&pool, 1, &settings).await.unwrap();
+        assert_eq!(get(&pool, 1).await.unwrap(), settings);
+
+        clear_auto_role(&pool, 1).await.unwrap();
+        let cleared = get(&pool, 1).await.unwrap();
+        assert_eq!(cleared.auto_role_id, None);
+        assert_eq!(cleared.voice_name_template, settings.voice_name_template);
     }
 }

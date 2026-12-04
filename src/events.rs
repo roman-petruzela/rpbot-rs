@@ -1,0 +1,61 @@
+//! Gateway events the bot reacts to (besides commands, which poise handles).
+
+use poise::serenity_prelude::{self as serenity, FullEvent, Mentionable};
+
+use crate::bot::{Data, Error, discord_error_code};
+use crate::db::settings;
+use crate::guild_log;
+
+/// Discord's JSON error code for a deleted or unknown role.
+const UNKNOWN_ROLE: isize = 10011;
+
+/// Called by poise for every gateway event. Errors are only written to the log file.
+pub async fn handle(
+    framework: poise::FrameworkContext<'_, Data, Error>,
+    event: &FullEvent,
+) -> Result<(), Error> {
+    match event {
+        FullEvent::GuildMemberAddition { new_member } => auto_role(framework, new_member).await,
+        _ => Ok(()),
+    }
+}
+
+/// Gives a new member the guild's auto-role. Failures go to the guild's log channel,
+/// a deleted role is also unset.
+async fn auto_role(
+    framework: poise::FrameworkContext<'_, Data, Error>,
+    member: &serenity::Member,
+) -> Result<(), Error> {
+    let pool = &framework.user_data.pool;
+    let guild_id = member.guild_id;
+    let Some(role_id) = settings::get(pool, guild_id.get() as i64)
+        .await?
+        .auto_role_id
+    else {
+        return Ok(());
+    };
+    let role_id = serenity::RoleId::new(role_id as u64);
+    if member.roles.contains(&role_id) {
+        return Ok(());
+    }
+    let http = &framework.serenity_context.http;
+    let Err(err) = http
+        .add_member_role(guild_id, member.user.id, role_id, Some("Auto-role"))
+        .await
+    else {
+        return Ok(());
+    };
+    tracing::warn!(%guild_id, user = %member.user.id, role = %role_id, "cannot add auto-role: {err}");
+    let text = if discord_error_code(&err) == Some(UNKNOWN_ROLE) {
+        settings::clear_auto_role(pool, guild_id.get() as i64).await?;
+        "Auto-role už neexistuje, nastavení bylo zrušeno.".to_owned()
+    } else {
+        format!(
+            "Nepodařilo se přidělit auto-roli {} členovi {}: {err}",
+            role_id.mention(),
+            member.mention()
+        )
+    };
+    guild_log::send_to(http.clone(), pool.clone(), guild_id, text);
+    Ok(())
+}

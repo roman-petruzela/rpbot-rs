@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE guild_settings SET auto_role_id = NULL WHERE guild_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "108217d3f59f33199d1c80c9ef14b003ca916f4e2399c1e0354484ae8f9d6be6"
+}

@@ -10,6 +10,8 @@ use crate::bot::{self, Context, Error, channel_mentions};
 use crate::db::{self, channels, settings::GuildSettings};
 use crate::guild_log;
 
+use super::reply;
+
 /// Vytvoří zálohu databáze na disku bota.
 // Owners only: the database holds data of every server the bot is in, so the file stays
 // on disk and is never sent to Discord. Hidden from non-admins in the command list.
@@ -210,31 +212,8 @@ pub async fn roleall(
         .context("guild-only command without a guild")?;
     // Assigning roles takes long on big servers, Discord's reply deadline is 3 s.
     ctx.defer_ephemeral().await?;
-    if role.managed || role.id.get() == guild_id.get() {
-        return reply(
-            ctx,
-            "Tuto roli nelze přidělit (spravuje ji integrace, nebo je to @everyone).",
-        )
-        .await;
-    }
-    let bot_id = ctx.cache().current_user().id;
-    let bot_member = guild_id.member(ctx, bot_id).await?;
-    let bot_top = {
-        let guild = ctx.guild().context("guild is not cached")?;
-        bot_member
-            .roles
-            .iter()
-            .filter_map(|id| guild.roles.get(id))
-            .map(|role| role.position)
-            .max()
-            .unwrap_or(0)
-    };
-    if role.position >= bot_top {
-        return reply(
-            ctx,
-            "Tuto roli nemohu přidělit: je stejně vysoko nebo výš než moje nejvyšší role.",
-        )
-        .await;
+    if let Some(problem) = super::role_problem(ctx, guild_id, &role).await? {
+        return reply(ctx, problem).await;
     }
 
     let reason = format!("/roleall by {}", ctx.author().name);
@@ -297,12 +276,6 @@ pub async fn roleall(
 
 fn is_forbidden(err: &serenity::Error) -> bool {
     matches!(err, serenity::Error::Http(http) if http.status_code() == Some(serenity::StatusCode::FORBIDDEN))
-}
-
-async fn reply(ctx: Context<'_>, content: &str) -> Result<(), Error> {
-    ctx.send(CreateReply::default().content(content).ephemeral(true))
-        .await?;
-    Ok(())
 }
 
 /// Restartuje bota.
