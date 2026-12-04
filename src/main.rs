@@ -1,9 +1,27 @@
+mod config;
+
+use anyhow::{Context, Result};
 use mimalloc::MiMalloc;
+
+use crate::config::Config;
 
 // mimalloc: lower fragmentation and faster than musl's malloc on the phone.
 #[global_allocator]
 static GLOBAL: MiMalloc = MiMalloc;
 
-fn main() {
-    println!("rpbot {}", env!("CARGO_PKG_VERSION"));
+fn main() -> Result<()> {
+    // `.env` is optional: on the phone the service manager provides the environment.
+    match dotenvy::dotenv() {
+        Err(err) if !err.not_found() => return Err(err).context("cannot load .env"),
+        _ => {}
+    }
+
+    let config = Config::load(&Config::path())?;
+    let _token = config::discord_token()?;
+
+    println!(
+        "rpbot {} – config loaded: {config:?}",
+        env!("CARGO_PKG_VERSION")
+    );
+    Ok(())
 }
