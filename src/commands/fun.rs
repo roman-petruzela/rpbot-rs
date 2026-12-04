@@ -1,6 +1,10 @@
-//! Fun commands: `/pero`, `/mince`, `/random`.
+//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`.
+
+use poise::CreateReply;
+use poise::serenity_prelude as serenity;
 
 use crate::bot::{Context, Error};
+use crate::db;
 
 /// Změří ti ho.
 #[poise::command(slash_command)]
@@ -34,6 +38,31 @@ pub async fn random(
     let (low, high) = bounds(od, until);
     let number = rand::random_range(low..=high);
     ctx.say(format!("Padlo číslo: **{number}**")).await?;
+    Ok(())
+}
+
+/// Zeptej se magické koule.
+#[poise::command(slash_command, rename = "8ball")]
+pub async fn eight_ball(
+    ctx: Context<'_>,
+    #[description = "Otázka"]
+    #[max_length = 500]
+    otázka: String,
+) -> Result<(), Error> {
+    let answer = db::eight_ball::random(&ctx.data().pool)
+        .await?
+        .unwrap_or_else(|| "Nemám žádné odpovědi.".to_owned());
+    say_quietly(ctx, format!("Otázka: {otázka}\n8ball: **{answer}**")).await
+}
+
+/// Public reply that never pings: it repeats text written by members.
+async fn say_quietly(ctx: Context<'_>, content: String) -> Result<(), Error> {
+    ctx.send(
+        CreateReply::default()
+            .content(content)
+            .allowed_mentions(serenity::CreateAllowedMentions::new()),
+    )
+    .await?;
     Ok(())
 }
 
