@@ -1,4 +1,5 @@
 mod config;
+mod logging;
 
 use anyhow::{Context, Result};
 use mimalloc::MiMalloc;
@@ -18,10 +19,9 @@ fn main() -> Result<()> {
 
     let config = Config::load(&Config::path())?;
     let _token = config::discord_token()?;
+    let _log_guard = logging::init(&config.logging)?;
 
-    println!(
-        "rpbot {} – config loaded: {config:?}",
-        env!("CARGO_PKG_VERSION")
-    );
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "rpbot starting");
+    tracing::debug!(?config, "configuration loaded");
     Ok(())
 }
