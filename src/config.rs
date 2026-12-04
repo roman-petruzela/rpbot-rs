@@ -16,6 +16,22 @@ const TOKEN_PLACEHOLDER: &str = "your_discord_bot_token";
 pub struct Config {
     pub discord: DiscordConfig,
     pub logging: LoggingConfig,
+    pub database: DatabaseConfig,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DatabaseConfig {
+    /// SQLite database file; created (with its directory) on first start.
+    pub path: PathBuf,
+}
+
+impl Default for DatabaseConfig {
+    fn default() -> Self {
+        Self {
+            path: "data/rpbot.db".into(),
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -98,6 +114,7 @@ mod tests {
         assert_eq!(config.logging.level, "info");
         assert_eq!(config.logging.dir, PathBuf::from("logs"));
         assert_eq!(config.logging.keep_days, 14);
+        assert_eq!(config.database.path, PathBuf::from("data/rpbot.db"));
     }
 
     #[test]
@@ -116,9 +133,17 @@ mod tests {
             level = "debug,serenity=warn"
             dir = "/var/log/rpbot"
             keep_days = 3
+
+            [database]
+            path = "/var/lib/rpbot/rpbot.db"
             "#,
         )
         .unwrap();
+        assert_eq!(
+            config.database.path,
+            PathBuf::from("/var/lib/rpbot/rpbot.db")
+        );
+
         assert_eq!(config.discord.dev_guild_id, Some(123456789012345678));
         assert_eq!(config.logging.level, "debug,serenity=warn");
         assert_eq!(config.logging.dir, PathBuf::from("/var/log/rpbot"));
