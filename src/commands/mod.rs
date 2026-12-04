@@ -2,6 +2,7 @@
 
 mod admin;
 mod core;
+mod embed;
 
 use crate::bot::{Data, Error};
 
@@ -13,5 +14,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         admin::backup(),
         admin::log(),
         admin::channel(),
+        embed::embed(),
+        embed::edit_embed(),
     ]
 }

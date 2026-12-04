@@ -22,6 +22,7 @@ pub struct Data {
 
 pub type Error = anyhow::Error;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
+pub type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
 /// Set when the framework setup (command registration) fails, so `run` can report it.
 static SETUP_FAILED: AtomicBool = AtomicBool::new(false);
