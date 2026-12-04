@@ -27,15 +27,28 @@ pub fn send(ctx: Context<'_>, text: String) {
     };
     let http = ctx.serenity_context().http.clone();
     let pool = ctx.data().pool.clone();
-    tokio::spawn(async move {
-        match settings::log_channel(&pool, guild_id.get() as i64).await {
-            Ok(Some(channel)) => {
-                deliver(&http, &pool, guild_id, channel, &text).await;
-            }
-            Ok(None) => {}
-            Err(err) => tracing::warn!(%guild_id, "cannot read log channel: {err}"),
-        }
-    });
+    tokio::spawn(async move { post(&http, &pool, guild_id, &text).await });
+}
+
+/// Like [`send`], but waits until the message is sent (used right before shutting down).
+pub async fn send_now(ctx: Context<'_>, text: &str) {
+    if let Some(guild_id) = ctx.guild_id() {
+        post(
+            &ctx.serenity_context().http,
+            &ctx.data().pool,
+            guild_id,
+            text,
+        )
+        .await;
+    }
+}
+
+async fn post(http: &Http, pool: &SqlitePool, guild_id: GuildId, text: &str) {
+    match settings::log_channel(pool, guild_id.get() as i64).await {
+        Ok(Some(channel)) => deliver(http, pool, guild_id, channel, text).await,
+        Ok(None) => {}
+        Err(err) => tracing::warn!(%guild_id, "cannot read log channel: {err}"),
+    }
 }
 
 /// Sends `text` to the log channel of every guild that has one, in the background.

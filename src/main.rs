@@ -7,17 +7,23 @@ mod import;
 mod logging;
 mod panic;
 
+use std::process::ExitCode;
+
 use anyhow::{Context, Result};
 use mimalloc::MiMalloc;
 
+use crate::bot::Shutdown;
 use crate::config::Config;
+
+/// Exit code asking the service manager for a restart (`EX_TEMPFAIL`); 0 means stay stopped.
+const RESTART_EXIT_CODE: u8 = 75;
 
 // mimalloc: lower fragmentation and faster than musl's malloc.
 #[global_allocator]
 static GLOBAL: MiMalloc = MiMalloc;
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> Result<ExitCode> {
     // `.env` is optional: in production the service manager provides the environment.
     match dotenvy::dotenv() {
         Err(err) if !err.not_found() => return Err(err).context("cannot load .env"),
@@ -40,7 +46,7 @@ async fn main() -> Result<()> {
 
     let pool = db::connect(&config.database).await?;
     let result = match &import {
-        Some(args) => import::run(&pool, args).await,
+        Some(args) => import::run(&pool, args).await.map(|()| Shutdown::Stop),
         None => bot::run(&config, token, pool.clone()).await,
     };
     if let Err(err) = &result {
@@ -49,5 +55,11 @@ async fn main() -> Result<()> {
     // Waits for running queries and checkpoints the WAL into the database file.
     pool.close().await;
     tracing::info!("database closed");
-    result
+    Ok(match result? {
+        Shutdown::Stop => ExitCode::SUCCESS,
+        Shutdown::Restart => {
+            tracing::info!("exiting with code {RESTART_EXIT_CODE} to be restarted");
+            ExitCode::from(RESTART_EXIT_CODE)
+        }
+    })
 }
