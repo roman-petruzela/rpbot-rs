@@ -27,6 +27,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         embed::embed(),
         embed::edit_embed(),
         voice::voicerooms(),
+        voice::voice(),
     ]
 }
 
