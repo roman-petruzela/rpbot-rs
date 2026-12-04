@@ -4,6 +4,7 @@ mod admin;
 mod autorole;
 mod core;
 mod embed;
+mod fun;
 mod voice;
 
 use anyhow::Context as _;
@@ -26,6 +27,9 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         autorole::autorole(),
         embed::embed(),
         embed::edit_embed(),
+        fun::pero(),
+        fun::mince(),
+        fun::random(),
         voice::voicerooms(),
         voice::voice(),
     ]
