@@ -2,6 +2,7 @@ mod bot;
 mod commands;
 mod config;
 mod db;
+mod guild_log;
 mod import;
 mod logging;
 mod panic;

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT log_channel_id FROM guild_settings WHERE guild_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "log_channel_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "log_channel_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "b19fe630c4a9a42743f0c96d9ac55d7f1cca20e30bb96a991d3c1394f5c6ee33"
+}

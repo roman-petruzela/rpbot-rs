@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE guild_settings SET log_channel_id = NULL WHERE guild_id = ? AND log_channel_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "e64e93b328b5e620efcb97f276d7fb56d2432fbb0e0439982aac887070504f68"
+}
