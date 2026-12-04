@@ -47,7 +47,24 @@ async fn main() -> Result<ExitCode> {
     let pool = db::connect(&config.database).await?;
     let result = match &import {
         Some(args) => import::run(&pool, args).await.map(|()| Shutdown::Stop),
-        None => bot::run(&config, token, pool.clone()).await,
+        None => {
+            let log_dir = &config.logging.dir;
+            let unclean_exit = panic::start_run(log_dir).unwrap_or_else(|err| {
+                tracing::warn!("cannot check the run marker: {err}");
+                None
+            });
+            if unclean_exit.is_some() {
+                tracing::warn!(crash_logs = ?unclean_exit, "previous run ended unexpectedly");
+            }
+            let result = bot::run(&config, token, pool.clone(), unclean_exit).await;
+            // A fatal error keeps the marker, so the next start reports it too.
+            if result.is_ok()
+                && let Err(err) = panic::end_run(log_dir)
+            {
+                tracing::warn!("cannot remove the run marker: {err}");
+            }
+            result
+        }
     };
     if let Err(err) = &result {
         tracing::error!("fatal: {err:#}");

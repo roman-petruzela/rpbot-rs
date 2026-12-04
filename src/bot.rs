@@ -45,7 +45,14 @@ pub async fn shut_down(ctx: Context<'_>, restart: bool) {
 }
 
 /// Connects to Discord and runs until a shutdown signal arrives or the gateway fails.
-pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<Shutdown> {
+/// `unclean_exit`: crash logs of a previous run that did not shut down cleanly, announced
+/// in the log channels after connecting.
+pub async fn run(
+    config: &Config,
+    token: String,
+    pool: SqlitePool,
+    unclean_exit: Option<Vec<String>>,
+) -> Result<Shutdown> {
     let dev_guild = config.discord.dev_guild_id.map(serenity::GuildId::new);
     let started_at = Instant::now();
     let backup_dir = config.database.backup_dir.clone();
@@ -83,7 +90,7 @@ pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<Shu
                 guild_log::broadcast(
                     ctx.http.clone(),
                     pool.clone(),
-                    format!("Bot je online (verze {}).", env!("CARGO_PKG_VERSION")),
+                    startup_message(env!("CARGO_PKG_VERSION"), unclean_exit.as_deref()),
                 );
                 Ok(Data {
                     started_at,
@@ -229,6 +236,19 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
     }
 }
 
+fn startup_message(version: &str, unclean_exit: Option<&[String]>) -> String {
+    let mut text = format!("Bot je online (verze {version}).");
+    if let Some(crash_logs) = unclean_exit {
+        text.push_str("\n⚠️ Předchozí běh skončil neočekávaně (pád, kill nebo výpadek napájení).");
+        // Only file names: the content may hold data of other servers.
+        if !crash_logs.is_empty() {
+            let names: Vec<_> = crash_logs.iter().map(|name| format!("`{name}`")).collect();
+            text.push_str(&format!(" Crash logy: {}.", names.join(", ")));
+        }
+    }
+    text
+}
+
 /// Channel allowlist: outside DMs, commands other than admin ones only run in the guild's
 /// allowed channels. An empty list allows every channel.
 async fn channel_allowed(ctx: Context<'_>) -> Result<bool, Error> {
@@ -303,6 +323,19 @@ async fn wait_for_shutdown_signal() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_messages() {
+        assert_eq!(
+            startup_message("1.0.0", None),
+            "Bot je online (verze 1.0.0)."
+        );
+        assert!(startup_message("1.0.0", Some(&[])).ends_with("výpadek napájení)."));
+        assert!(
+            startup_message("1.0.0", Some(&["crash-a.log".into()]))
+                .ends_with("Crash logy: `crash-a.log`.")
+        );
+    }
 
     #[test]
     fn allowlist() {
