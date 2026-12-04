@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT log_channel_id, auto_role_id FROM guild_settings WHERE guild_id = 9",
+  "describe": {
+    "columns": [
+      {
+        "name": "log_channel_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "log_channel_id"
+          }
+        }
+      },
+      {
+        "name": "auto_role_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "auto_role_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "8948fb710d713e7d8c79b98ea51afa94a765db0fc654d4b7b53ca45fd658b70a"
+}

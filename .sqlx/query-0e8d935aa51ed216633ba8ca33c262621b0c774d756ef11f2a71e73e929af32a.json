@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO quotes (guild_id, text, author, added_by) VALUES (?, ?, ?, ?)\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "0e8d935aa51ed216633ba8ca33c262621b0c774d756ef11f2a71e73e929af32a"
+}

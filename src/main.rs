@@ -2,6 +2,7 @@ mod bot;
 mod commands;
 mod config;
 mod db;
+mod import;
 mod logging;
 mod panic;
 
@@ -22,8 +23,13 @@ async fn main() -> Result<()> {
         _ => {}
     }
 
+    let import = import::parse_args(std::env::args().skip(1))?;
     let config = Config::load(&Config::path())?;
-    let token = config::discord_token()?;
+    // Checked before logging starts so a missing token fails fast; the offline import needs none.
+    let token = match import {
+        Some(_) => String::new(),
+        None => config::discord_token()?,
+    };
     // Dropped at the end of main, which flushes the log file.
     let _log_guard = logging::init(&config.logging)?;
     panic::install(config.logging.dir.clone());
@@ -32,7 +38,10 @@ async fn main() -> Result<()> {
     tracing::debug!(?config, "configuration loaded");
 
     let pool = db::connect(&config.database).await?;
-    let result = bot::run(&config, token, pool.clone()).await;
+    let result = match &import {
+        Some(args) => import::run(&pool, args).await,
+        None => bot::run(&config, token, pool.clone()).await,
+    };
     if let Err(err) = &result {
         tracing::error!("fatal: {err:#}");
     }

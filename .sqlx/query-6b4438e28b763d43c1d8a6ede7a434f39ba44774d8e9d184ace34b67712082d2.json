@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO guild_settings (guild_id, log_channel_id, auto_role_id,\n             voice_trigger_channel_id, voice_name_template, rules_text, invite_url, embed_color)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (guild_id) DO UPDATE SET\n             log_channel_id = COALESCE(excluded.log_channel_id, log_channel_id),\n             auto_role_id = COALESCE(excluded.auto_role_id, auto_role_id),\n             voice_trigger_channel_id =\n                 COALESCE(excluded.voice_trigger_channel_id, voice_trigger_channel_id),\n             voice_name_template = COALESCE(excluded.voice_name_template, voice_name_template),\n             rules_text = COALESCE(excluded.rules_text, rules_text),\n             invite_url = COALESCE(excluded.invite_url, invite_url),\n             embed_color = COALESCE(excluded.embed_color, embed_color)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "6b4438e28b763d43c1d8a6ede7a434f39ba44774d8e9d184ace34b67712082d2"
+}

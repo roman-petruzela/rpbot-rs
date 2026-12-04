@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO allowed_channels (guild_id, channel_id) VALUES (?, ?)\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d26449c98769e901d2e489ec2432760574fd1af6df07450d499268998f222a17"
+}
