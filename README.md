@@ -1,8 +1,9 @@
 # rpbot-rs
 
-Discord bot for the RPServer Discord server, a Rust rewrite of the original Python `rpbot` (discord.py).
-It is built to run 24/7 on a phone with postmarketOS (Alpine, aarch64, musl) as a single
-static binary with low memory and CPU usage.
+A general-purpose, self-hosted Discord bot, a Rust rewrite of the original Python `rpbot` (discord.py).
+It is built to run 24/7 on low-power Linux devices (e.g. an old phone with postmarketOS or a
+single-board computer) as a single static binary with low memory and CPU usage.
+All server-specific settings are stored per server, so one instance can serve several servers.
 
 > Work in progress. Feature parity with the Python bot is the goal of version 1.0.0 – see [PLAN.md](PLAN.md).
 
@@ -27,8 +28,8 @@ Currently implemented:
 
 Download the archive for your platform from [Releases](https://github.com/roman-petruzela/rpbot-rs/releases):
 
-- `aarch64-unknown-linux-musl` – static binary for postmarketOS / Alpine on ARM64 (phone)
-- `x86_64-unknown-linux-gnu` – regular Linux PC
+- `aarch64-unknown-linux-musl` – static binary for ARM64 Linux (postmarketOS, Alpine, Raspberry Pi OS, …)
+- `x86_64-unknown-linux-gnu` – regular x86_64 Linux
 
 ```bash
 tar -xzf rpbot-vX.Y.Z-<target>.tar.gz
