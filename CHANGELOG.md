@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.5.0] - 2026-12-04
+
+### Features
+
+- **fun:** Add /pero, /mince and /random
+- **fun:** Add /8ball with default answers
+- **fun:** Add /quote add and /quote random
+
+### Documentation
+
+- Document fun commands
+
 ## [0.4.0] - 2026-12-04
 
 ### Features
