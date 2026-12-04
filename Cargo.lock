@@ -3097,6 +3097,7 @@ name = "rpbot"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "chrono",
  "dotenvy",
  "mimalloc",

@@ -19,6 +19,34 @@ pub struct Config {
     pub logging: LoggingConfig,
     pub database: DatabaseConfig,
     pub ai: AiConfig,
+    pub music: MusicConfig,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MusicConfig {
+    /// yt-dlp executable (name in `PATH` or a full path).
+    pub yt_dlp: String,
+    /// Extra yt-dlp arguments, e.g. `["--cookies", "cookies.txt"]`.
+    pub yt_dlp_args: Vec<String>,
+    /// Leave the voice channel after this long with an empty queue.
+    pub idle_disconnect_secs: u64,
+    /// Leave the voice channel after this long without people in it.
+    pub alone_disconnect_secs: u64,
+    /// Maximum number of tracks in a guild's queue.
+    pub max_queue: u32,
+}
+
+impl Default for MusicConfig {
+    fn default() -> Self {
+        Self {
+            yt_dlp: "yt-dlp".into(),
+            yt_dlp_args: Vec::new(),
+            idle_disconnect_secs: 600,
+            alone_disconnect_secs: 60,
+            max_queue: 100,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -190,6 +218,9 @@ impl Config {
             bail!("logging.keep_days must be at least 1");
         }
         config.ai.validate()?;
+        if config.music.max_queue == 0 {
+            bail!("music.max_queue must be at least 1");
+        }
         Ok(config)
     }
 }
@@ -296,6 +327,15 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn music_config() {
+        let config = Config::parse("[music]\nyt_dlp_args = [\"-4\"]").unwrap();
+        assert_eq!(config.music.yt_dlp, "yt-dlp");
+        assert_eq!(config.music.yt_dlp_args, ["-4"]);
+        assert_eq!(config.music.idle_disconnect_secs, 600);
+        assert!(Config::parse("[music]\nmax_queue = 0").is_err());
     }
 
     #[test]

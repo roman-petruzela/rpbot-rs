@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO music_sessions (guild_id, voice_channel_id, text_channel_id) VALUES (?, ?, ?)\n         ON CONFLICT (guild_id) DO UPDATE SET\n             voice_channel_id = excluded.voice_channel_id,\n             text_channel_id = excluded.text_channel_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "7dd516bf4a242c7966303a159564c58b8ec4ccac625aaab2df529ff80099ab1d"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO music_queue (guild_id, source, title, requested_by) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "004d2e5953b4a048d747a40f6ecd5de8bccb73eb35f3e80f5d51a98927505f3a"
+}

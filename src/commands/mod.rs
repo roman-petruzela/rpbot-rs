@@ -6,6 +6,7 @@ mod autorole;
 mod core;
 mod embed;
 mod fun;
+mod music;
 mod voice;
 
 use anyhow::Context as _;
@@ -35,6 +36,13 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         fun::quote(),
         ai::ai(),
         ai::aiconfig(),
+        music::play(),
+        music::queue(),
+        music::nowplaying(),
+        music::pause(),
+        music::resume(),
+        music::skip(),
+        music::stop(),
         voice::voicerooms(),
         voice::voice(),
     ]

@@ -7,12 +7,14 @@ use std::time::Instant;
 use anyhow::{Context as _, Result, bail};
 use poise::serenity_prelude::{self as serenity, Mentionable};
 use poise::{CreateReply, FrameworkError};
+use songbird::SerenityInit;
 use sqlx::SqlitePool;
 
 use crate::ai::Ai;
 use crate::config::Config;
 use crate::db::channels;
 use crate::guild_log;
+use crate::music::Music;
 
 /// State shared by all commands and event handlers.
 pub struct Data {
@@ -21,6 +23,7 @@ pub struct Data {
     pub backup_dir: PathBuf,
     /// `None` when no AI provider is configured.
     pub ai: Option<Ai>,
+    pub music: Music,
 }
 
 pub type Error = anyhow::Error;
@@ -76,6 +79,10 @@ pub async fn run(
     let backup_dir = config.database.backup_dir.clone();
     let ai = Ai::new(&config.ai)?;
     let ai_enabled = ai.is_some();
+    let music_config = config.music.clone();
+    // Created before the client, so the shutdown signal handler can leave voice channels too.
+    let songbird = songbird::Songbird::serenity();
+    let voice = songbird.clone();
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -113,18 +120,26 @@ pub async fn run(
                     pool.clone(),
                     startup_message(env!("CARGO_PKG_VERSION"), unclean_exit.as_deref()),
                 );
+                let music = Music::new(
+                    &music_config,
+                    pool.clone(),
+                    ctx.http.clone(),
+                    ctx.cache.clone(),
+                    voice,
+                );
                 Ok(Data {
                     started_at,
                     pool,
                     backup_dir,
                     ai,
+                    music,
                 })
             })
         })
         .build();
 
     // Only what is used: GUILD_MEMBERS (privileged, "Server Members Intent" in the Developer
-    // Portal) for the auto-role on join, GUILD_VOICE_STATES for temporary voice rooms.
+    // Portal) for the auto-role on join, GUILD_VOICE_STATES for temporary voice rooms and music.
     let mut intents = serenity::GatewayIntents::GUILDS
         | serenity::GatewayIntents::GUILD_MEMBERS
         | serenity::GatewayIntents::GUILD_VOICE_STATES;
@@ -136,6 +151,7 @@ pub async fn run(
     }
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
+        .register_songbird_with(songbird)
         .await
         .context("cannot create Discord client")?;
 
