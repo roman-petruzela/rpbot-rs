@@ -20,12 +20,21 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] `docs/ARCHITECTURE.md` první verze
  
 ## Fáze 1 – Databáze → v0.2.0
-- [ ] sqlx + SQLite, WAL, migrace při startu, `.sqlx/` offline data
-- [ ] Schéma: nastavení serveru (log kanál, auto-role, voice trigger, název voice místností,
-      povolené kanály), quotes, 8ball odpovědi, AI nastavení, aktivní AI provider, fronta hudby
-- [ ] Vrstva repozitářů (`db/`)
-- [ ] `/backup` (VACUUM INTO) – jen admin
-- [ ] Jednorázový import dat ze starého bota (`sources/text/quotes.txt`, `8ball.txt`, `content.json`)
+- [ ] sqlx 0.9 (`runtime-tokio`, `sqlite-bundled`, `macros`, `migrate`, `chrono`; `rust-version` → 1.94),
+      WAL, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout` 5 s, pool max 4, migrace při startu
+      (`sqlx::migrate!()`), `pool.close()` při shutdownu, `.sqlx/` offline data, CI `SQLX_OFFLINE=true`
+- [ ] Config `[database] path = "data/rpbot.db"`, zálohy `data/backups/`, `/data` v `.gitignore`
+- [ ] Schéma (migrace 0001): `guild_settings` (guild_id PK; log kanál, auto-role, voice trigger,
+      šablona názvu voice, rules_text/invite_url/embed_color), `allowed_channels` (guild_id, channel_id),
+      `quotes` (per guild: text, author, added_by, created_at), `eight_ball_answers` (**společné**, text UNIQUE).
+      Discord ID jako INTEGER (i64). AI tabulky → Fáze 5, fronta hudby → Fáze 6 (vlastní migrace).
+- [ ] Vrstva repozitářů (`db/`): volné funkce s `impl SqliteExecutor`; jen funkce, které mají
+      uživatele (import, backup) – čtecí přibudou s příkazy ve fázích 2–4 (kvůli `clippy -D warnings`)
+- [ ] `/backup` (VACUUM INTO) – **jen owner bota** (`owners_only`), soubor zůstane na disku, odpověď
+      ephemeral s názvem a velikostí (neposílat do Discordu – obsahuje data všech serverů)
+- [ ] Jednorázový import: `rpbot import-legacy --guild <ID> --from ../rpbot-py` (ruční parsování args,
+      offline, jedna transakce, idempotentní) – `quotes.txt` (`text - autor`), `8ball.txt`, `content.json`,
+      `config.json` (log kanál, auto-role, voice trigger, šablona, allowlist)
  
 ## Fáze 2 – Core + admin → v0.3.0
 - [ ] Kontrola oprávnění (admin), globální error handler s ephemeral odpověďmi
@@ -46,6 +55,7 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [ ] `/gragas_jumpscare` (připravit, zvuk dokončit ve fázi 6)
  
 ## Fáze 5 – AI → v0.6.0
+- [ ] Migrace: AI nastavení per guild, aktivní AI provider
 - [ ] Trait `AiProvider` + Gemini, Anthropic, OpenAI-compatible
 - [ ] Config providerů a modelů, fallback modely, timeouty, retry na přechodné chyby
 - [ ] Prompt s historií kanálu (okno hodin + limit zpráv), systémový prompt
@@ -57,7 +67,7 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [ ] **Nejdřív ověřit, že songbird podporuje Discord DAVE (E2EE voice, povinné od 03/2026).**
       Pokud ne, navrhnout řešení (např. crate `davey`) a probrat se mnou.
 - [ ] songbird + yt-dlp, `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`
-- [ ] Persistence fronty v DB, obnova po restartu
+- [ ] Persistence fronty v DB (vlastní migrace), obnova po restartu
 - [ ] Odpojení při prázdném kanálu / nečinnosti
 - [ ] Dokončit `/gragas_jumpscare`
  
