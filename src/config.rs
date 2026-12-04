@@ -24,12 +24,15 @@ pub struct Config {
 pub struct DatabaseConfig {
     /// SQLite database file; created (with its directory) on first start.
     pub path: PathBuf,
+    /// Directory for `/backup` snapshots.
+    pub backup_dir: PathBuf,
 }
 
 impl Default for DatabaseConfig {
     fn default() -> Self {
         Self {
             path: "data/rpbot.db".into(),
+            backup_dir: "data/backups".into(),
         }
     }
 }
@@ -115,6 +118,7 @@ mod tests {
         assert_eq!(config.logging.dir, PathBuf::from("logs"));
         assert_eq!(config.logging.keep_days, 14);
         assert_eq!(config.database.path, PathBuf::from("data/rpbot.db"));
+        assert_eq!(config.database.backup_dir, PathBuf::from("data/backups"));
     }
 
     #[test]
@@ -136,12 +140,17 @@ mod tests {
 
             [database]
             path = "/var/lib/rpbot/rpbot.db"
+            backup_dir = "/var/lib/rpbot/backups"
             "#,
         )
         .unwrap();
         assert_eq!(
             config.database.path,
             PathBuf::from("/var/lib/rpbot/rpbot.db")
+        );
+        assert_eq!(
+            config.database.backup_dir,
+            PathBuf::from("/var/lib/rpbot/backups")
         );
 
         assert_eq!(config.discord.dev_guild_id, Some(123456789012345678));

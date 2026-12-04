@@ -3,6 +3,7 @@
 //! This module is the only place with SQL. Commands call the repository
 //! functions instead of writing queries themselves.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -46,16 +47,47 @@ pub async fn connect(config: &DatabaseConfig) -> Result<SqlitePool> {
     Ok(pool)
 }
 
+/// Writes a consistent snapshot of the database into `dir` and returns its path and size in bytes.
+///
+/// `VACUUM INTO` runs inside SQLite, so the bot keeps working and the copy never sees a
+/// half-written transaction (unlike copying the file, which would also miss the WAL).
+pub async fn backup(pool: &SqlitePool, dir: &Path) -> Result<(PathBuf, u64)> {
+    tokio::fs::create_dir_all(dir)
+        .await
+        .with_context(|| format!("cannot create backup directory {}", dir.display()))?;
+    let name = chrono::Local::now()
+        .format("rpbot-%Y%m%d-%H%M%S.db")
+        .to_string();
+    let path = dir.join(name);
+    let target = path
+        .to_str()
+        .with_context(|| format!("backup path {} is not valid UTF-8", path.display()))?;
+
+    sqlx::query!("VACUUM INTO ?", target)
+        .execute(pool)
+        .await
+        .with_context(|| format!("cannot write backup {}", path.display()))?;
+    let size = tokio::fs::metadata(&path).await?.len();
+    tracing::info!(path = %path.display(), size, "database backup created");
+    Ok((path, size))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn connect_creates_database_in_wal_mode() {
-        let dir = std::env::temp_dir().join(format!("rpbot-test-{}", std::process::id()));
+    fn test_config(name: &str) -> (PathBuf, DatabaseConfig) {
+        let dir = std::env::temp_dir().join(format!("rpbot-test-{name}-{}", std::process::id()));
         let config = DatabaseConfig {
             path: dir.join("nested/test.db"),
+            backup_dir: dir.join("backups"),
         };
+        (dir, config)
+    }
+
+    #[tokio::test]
+    async fn connect_creates_database_in_wal_mode() {
+        let (dir, config) = test_config("connect");
         let pool = connect(&config).await.unwrap();
         let mode: String = sqlx::query_scalar("PRAGMA journal_mode")
             .fetch_one(&pool)
@@ -69,6 +101,27 @@ mod tests {
         pool.close().await;
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(mode, "wal");
+        assert_eq!(tables, 1);
+    }
+
+    #[tokio::test]
+    async fn backup_creates_readable_copy() {
+        let (dir, config) = test_config("backup");
+        let pool = connect(&config).await.unwrap();
+        let (path, size) = backup(&pool, &config.backup_dir).await.unwrap();
+        pool.close().await;
+
+        let copy = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&path))
+            .await
+            .unwrap();
+        let tables: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE name = 'quotes'")
+                .fetch_one(&copy)
+                .await
+                .unwrap();
+        copy.close().await;
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(size > 0);
         assert_eq!(tables, 1);
     }
 }

@@ -32,7 +32,7 @@ async fn main() -> Result<()> {
     tracing::debug!(?config, "configuration loaded");
 
     let pool = db::connect(&config.database).await?;
-    let result = bot::run(&config, token).await;
+    let result = bot::run(&config, token, pool.clone()).await;
     if let Err(err) = &result {
         tracing::error!("fatal: {err:#}");
     }
