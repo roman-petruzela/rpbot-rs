@@ -11,13 +11,13 @@ use mimalloc::MiMalloc;
 
 use crate::config::Config;
 
-// mimalloc: lower fragmentation and faster than musl's malloc on the phone.
+// mimalloc: lower fragmentation and faster than musl's malloc.
 #[global_allocator]
 static GLOBAL: MiMalloc = MiMalloc;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    // `.env` is optional: on the phone the service manager provides the environment.
+    // `.env` is optional: in production the service manager provides the environment.
     match dotenvy::dotenv() {
         Err(err) if !err.not_found() => return Err(err).context("cannot load .env"),
         _ => {}

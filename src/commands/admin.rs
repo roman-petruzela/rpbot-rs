@@ -14,7 +14,7 @@ use crate::db;
     default_member_permissions = "ADMINISTRATOR"
 )]
 pub async fn backup(ctx: Context<'_>) -> Result<(), Error> {
-    // VACUUM INTO can take longer than Discord's 3 s reply deadline on the phone.
+    // VACUUM INTO can take longer than Discord's 3 s reply deadline on slow storage.
     ctx.defer_ephemeral().await?;
     let data = ctx.data();
     let (path, size) = db::backup(&data.pool, &data.backup_dir).await?;
