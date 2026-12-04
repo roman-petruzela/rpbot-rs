@@ -94,23 +94,11 @@ pub async fn clear_log_channel(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::SqlitePool;
-    use sqlx::sqlite::SqlitePoolOptions;
-
-    /// In-memory database with the real schema; one connection, because each has its own memory DB.
-    async fn pool() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        sqlx::migrate!().run(&pool).await.unwrap();
-        pool
-    }
+    use crate::db::test_pool;
 
     #[tokio::test]
     async fn log_channel_roundtrip() {
-        let pool = pool().await;
+        let pool = test_pool().await;
         assert_eq!(log_channel(&pool, 1).await.unwrap(), None);
 
         let settings = GuildSettings {

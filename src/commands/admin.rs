@@ -1,11 +1,13 @@
-//! Bot administration commands: `/backup`, `/log`.
+//! Bot administration commands: `/backup`, `/log`, `/channel`.
+//!
+//! Every command here has `category = "admin"`, which exempts it from the channel allowlist.
 
 use anyhow::Context as _;
 use poise::CreateReply;
 use poise::serenity_prelude::{self as serenity, Mentionable};
 
-use crate::bot::{Context, Error};
-use crate::db::{self, settings::GuildSettings};
+use crate::bot::{Context, Error, channel_mentions};
+use crate::db::{self, channels, settings::GuildSettings};
 use crate::guild_log;
 
 /// Vytvoří zálohu databáze na disku bota.
@@ -13,6 +15,7 @@ use crate::guild_log;
 // on disk and is never sent to Discord. Hidden from non-admins in the command list.
 #[poise::command(
     slash_command,
+    category = "admin",
     owners_only,
     default_member_permissions = "ADMINISTRATOR"
 )]
@@ -34,6 +37,7 @@ pub async fn backup(ctx: Context<'_>) -> Result<(), Error> {
 /// Nastaví kanál pro logy bota (bez argumentu tento kanál).
 #[poise::command(
     slash_command,
+    category = "admin",
     guild_only,
     required_permissions = "ADMINISTRATOR",
     default_member_permissions = "ADMINISTRATOR"
@@ -72,5 +76,112 @@ pub async fn log(
             channel_id.mention()
         ),
     );
+    Ok(())
+}
+
+/// Kanály, ve kterých fungují příkazy bota (prázdný seznam = všude).
+// Permissions and guild_only are inherited by the subcommands.
+#[poise::command(
+    slash_command,
+    category = "admin",
+    guild_only,
+    required_permissions = "ADMINISTRATOR",
+    default_member_permissions = "ADMINISTRATOR",
+    subcommands("channel_add", "channel_remove", "channel_list"),
+    subcommand_required
+)]
+pub async fn channel(_ctx: Context<'_>) -> Result<(), Error> {
+    Ok(())
+}
+
+/// Povolí příkazy bota v kanálu.
+#[poise::command(slash_command, rename = "add", category = "admin")]
+async fn channel_add(
+    ctx: Context<'_>,
+    #[rename = "kanál"]
+    #[description = "Kanál, kde budou příkazy fungovat"]
+    #[channel_types("Text", "News", "Voice")]
+    channel: serenity::GuildChannel,
+) -> Result<(), Error> {
+    let guild_id = ctx
+        .guild_id()
+        .context("guild-only command without a guild")?;
+    let added = channels::add(
+        &ctx.data().pool,
+        guild_id.get() as i64,
+        channel.id.get() as i64,
+    )
+    .await?;
+    let content = if added {
+        guild_log::send(
+            ctx,
+            format!(
+                "{} povolil příkazy v {}.",
+                ctx.author().mention(),
+                channel.id.mention()
+            ),
+        );
+        format!("Příkazy bota teď fungují v {}.", channel.id.mention())
+    } else {
+        format!("Kanál {} už je povolený.", channel.id.mention())
+    };
+    ctx.send(CreateReply::default().content(content).ephemeral(true))
+        .await?;
+    Ok(())
+}
+
+/// Odebere kanál ze seznamu povolených.
+#[poise::command(slash_command, rename = "remove", category = "admin")]
+async fn channel_remove(
+    ctx: Context<'_>,
+    #[rename = "kanál"]
+    #[description = "Kanál, kde příkazy přestanou fungovat"]
+    #[channel_types("Text", "News", "Voice")]
+    channel: serenity::GuildChannel,
+) -> Result<(), Error> {
+    let guild_id = ctx
+        .guild_id()
+        .context("guild-only command without a guild")?;
+    let pool = &ctx.data().pool;
+    let removed = channels::remove(pool, guild_id.get() as i64, channel.id.get() as i64).await?;
+    let mut content = if removed {
+        guild_log::send(
+            ctx,
+            format!(
+                "{} odebral {} z povolených kanálů.",
+                ctx.author().mention(),
+                channel.id.mention()
+            ),
+        );
+        format!("Kanál {} odebrán.", channel.id.mention())
+    } else {
+        format!("Kanál {} není v seznamu povolených.", channel.id.mention())
+    };
+    if removed
+        && channels::list(pool, guild_id.get() as i64)
+            .await?
+            .is_empty()
+    {
+        content.push_str(" Seznam je prázdný, příkazy teď fungují ve všech kanálech.");
+    }
+    ctx.send(CreateReply::default().content(content).ephemeral(true))
+        .await?;
+    Ok(())
+}
+
+/// Vypíše kanály, ve kterých fungují příkazy bota.
+#[poise::command(slash_command, rename = "list", category = "admin")]
+async fn channel_list(ctx: Context<'_>) -> Result<(), Error> {
+    let guild_id = ctx
+        .guild_id()
+        .context("guild-only command without a guild")?;
+    let ids = channels::list(&ctx.data().pool, guild_id.get() as i64).await?;
+    let content = if ids.is_empty() {
+        "Seznam povolených kanálů je prázdný, příkazy fungují ve všech kanálech.".to_owned()
+    } else {
+        format!("Povolené kanály: {}.", channel_mentions(&ids))
+    };
+    ctx.send(CreateReply::default().content(content).ephemeral(true))
+        .await?;
     Ok(())
 }

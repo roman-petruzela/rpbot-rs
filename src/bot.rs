@@ -10,6 +10,7 @@ use poise::{CreateReply, FrameworkError};
 use sqlx::SqlitePool;
 
 use crate::config::Config;
+use crate::db::channels;
 use crate::guild_log;
 
 /// State shared by all commands and event handlers.
@@ -35,6 +36,7 @@ pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()>
         .options(poise::FrameworkOptions {
             commands: crate::commands::all(),
             on_error: |error| Box::pin(on_error(error)),
+            command_check: Some(|ctx| Box::pin(channel_allowed(ctx))),
             pre_command: |ctx| {
                 Box::pin(async move {
                     guild_log::send(
@@ -143,7 +145,17 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
             "Při zpracování příkazu nastala chyba.".to_owned()
         }
         FrameworkError::CommandCheckFailed { error: None, .. } => {
-            "Tento příkaz zde nelze použít.".to_owned()
+            // The only check returning `false` is the channel allowlist.
+            let allowed = match ctx.guild_id() {
+                Some(guild_id) => channels::list(&ctx.data().pool, guild_id.get() as i64).await,
+                None => Ok(Vec::new()),
+            };
+            match allowed {
+                Ok(ids) if !ids.is_empty() => {
+                    format!("Příkazy bota se používají v: {}.", channel_mentions(&ids))
+                }
+                _ => "Tento příkaz zde nelze použít.".to_owned(),
+            }
         }
         FrameworkError::ArgumentParse { error, input, .. } => {
             tracing::info!(command, user, ?input, "invalid argument: {error}");
@@ -195,6 +207,35 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
     }
 }
 
+/// Channel allowlist: outside DMs, commands other than admin ones only run in the guild's
+/// allowed channels. An empty list allows every channel.
+async fn channel_allowed(ctx: Context<'_>) -> Result<bool, Error> {
+    let Some(guild_id) = ctx.guild_id() else {
+        return Ok(true);
+    };
+    // Subcommands inherit the category of their parent (e.g. `/channel add`).
+    let admin = std::iter::once(ctx.command())
+        .chain(ctx.parent_commands().iter().copied())
+        .any(|command| command.category.as_deref() == Some("admin"));
+    if admin {
+        return Ok(true);
+    }
+    let allowed = channels::list(&ctx.data().pool, guild_id.get() as i64).await?;
+    Ok(is_allowed(&allowed, ctx.channel_id().get() as i64))
+}
+
+fn is_allowed(allowed: &[i64], channel_id: i64) -> bool {
+    allowed.is_empty() || allowed.contains(&channel_id)
+}
+
+/// `<#id>` mentions, rendered by Discord as clickable channel names.
+pub fn channel_mentions(ids: &[i64]) -> String {
+    ids.iter()
+        .map(|id| format!("<#{id}>"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Permission names as shown in the Czech Discord client; unknown ones fall back to English.
 fn permission_names(permissions: serenity::Permissions) -> String {
     use serenity::Permissions as P;
@@ -240,6 +281,14 @@ async fn wait_for_shutdown_signal() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allowlist() {
+        assert!(is_allowed(&[], 1));
+        assert!(is_allowed(&[1, 2], 2));
+        assert!(!is_allowed(&[1, 2], 3));
+        assert_eq!(channel_mentions(&[1, 2]), "<#1>, <#2>");
+    }
 
     #[test]
     fn permission_names_are_czech_with_english_fallback() {
