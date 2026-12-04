@@ -26,9 +26,26 @@ pub type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
 /// Set when the framework setup (command registration) fails, so `run` can report it.
 static SETUP_FAILED: AtomicBool = AtomicBool::new(false);
+/// Set by `/restart` before it disconnects the bot.
+static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// How the bot stopped without an error.
+#[derive(Debug, PartialEq)]
+pub enum Shutdown {
+    /// Signal or `/shutdown`: stay stopped.
+    Stop,
+    /// `/restart`: the service manager should start the bot again.
+    Restart,
+}
+
+/// Disconnects the bot like a shutdown signal; `run` then returns `restart` as the result.
+pub async fn shut_down(ctx: Context<'_>, restart: bool) {
+    RESTART_REQUESTED.store(restart, Ordering::Relaxed);
+    ctx.framework().shard_manager().shutdown_all().await;
+}
 
 /// Connects to Discord and runs until a shutdown signal arrives or the gateway fails.
-pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()> {
+pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<Shutdown> {
     let dev_guild = config.discord.dev_guild_id.map(serenity::GuildId::new);
     let started_at = Instant::now();
     let backup_dir = config.database.backup_dir.clone();
@@ -97,7 +114,11 @@ pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()>
         bail!("bot setup failed, see the error above");
     }
     tracing::info!("disconnected cleanly");
-    Ok(())
+    Ok(if RESTART_REQUESTED.load(Ordering::Relaxed) {
+        Shutdown::Restart
+    } else {
+        Shutdown::Stop
+    })
 }
 
 async fn on_error(error: FrameworkError<'_, Data, Error>) {

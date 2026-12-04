@@ -15,6 +15,8 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         admin::log(),
         admin::channel(),
         admin::roleall(),
+        admin::restart(),
+        admin::shutdown(),
         embed::embed(),
         embed::edit_embed(),
     ]

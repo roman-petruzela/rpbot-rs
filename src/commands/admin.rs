@@ -1,4 +1,4 @@
-//! Bot administration commands: `/backup`, `/log`, `/channel`, `/roleall`.
+//! Bot administration commands: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`.
 //!
 //! Every command here has `category = "admin"`, which exempts it from the channel allowlist.
 
@@ -6,7 +6,7 @@ use anyhow::Context as _;
 use poise::CreateReply;
 use poise::serenity_prelude::{self as serenity, Mentionable};
 
-use crate::bot::{Context, Error, channel_mentions};
+use crate::bot::{self, Context, Error, channel_mentions};
 use crate::db::{self, channels, settings::GuildSettings};
 use crate::guild_log;
 
@@ -302,5 +302,43 @@ fn is_forbidden(err: &serenity::Error) -> bool {
 async fn reply(ctx: Context<'_>, content: &str) -> Result<(), Error> {
     ctx.send(CreateReply::default().content(content).ephemeral(true))
         .await?;
+    Ok(())
+}
+
+/// Restartuje bota.
+// Owners only: the bot may be in several servers. The process exits with code 75 and the
+// service manager starts it again (instead of the Python bot's `os.execv`).
+#[poise::command(
+    slash_command,
+    category = "admin",
+    owners_only,
+    default_member_permissions = "ADMINISTRATOR"
+)]
+pub async fn restart(ctx: Context<'_>) -> Result<(), Error> {
+    stop(ctx, true).await
+}
+
+/// Vypne bota.
+#[poise::command(
+    slash_command,
+    category = "admin",
+    owners_only,
+    default_member_permissions = "ADMINISTRATOR"
+)]
+pub async fn shutdown(ctx: Context<'_>) -> Result<(), Error> {
+    stop(ctx, false).await
+}
+
+async fn stop(ctx: Context<'_>, restart: bool) -> Result<(), Error> {
+    let (reply_text, log_text) = if restart {
+        ("Restartuji bota…", "Restart vyžádal")
+    } else {
+        ("Vypínám bota…", "Vypnutí vyžádal")
+    };
+    tracing::info!(user = %ctx.author().name, restart, "shutdown requested by command");
+    reply(ctx, reply_text).await?;
+    // Awaited: the process exits right after the disconnect.
+    guild_log::send_now(ctx, &format!("{log_text} {}.", ctx.author().mention())).await;
+    bot::shut_down(ctx, restart).await;
     Ok(())
 }
