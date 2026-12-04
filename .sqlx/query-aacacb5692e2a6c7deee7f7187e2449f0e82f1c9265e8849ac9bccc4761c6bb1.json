@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM ai_channels WHERE guild_id = ? AND channel_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "aacacb5692e2a6c7deee7f7187e2449f0e82f1c9265e8849ac9bccc4761c6bb1"
+}
