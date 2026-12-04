@@ -1,6 +1,6 @@
 # rpbot-rs
 
-Discord bot for RP servers, a Rust rewrite of the original Python `rpbot` (discord.py).
+Discord bot for the RPServer Discord server, a Rust rewrite of the original Python `rpbot` (discord.py).
 It is built to run 24/7 on a phone with postmarketOS (Alpine, aarch64, musl) as a single
 static binary with low memory and CPU usage.
 
