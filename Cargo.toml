@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 description = "General-purpose self-hosted Discord bot (Rust rewrite of rpbot)"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 repository = "https://github.com/roman-petruzela/rpbot-rs"
 publish = false
 

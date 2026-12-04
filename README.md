@@ -126,4 +126,6 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## License
 
-[MIT](LICENSE)
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for any noncommercial purpose,
+as long as the `Required Notice` line in `LICENSE` (attribution) is kept. Commercial use is not allowed.
+Releases up to v0.2.0 were published under the MIT license.
