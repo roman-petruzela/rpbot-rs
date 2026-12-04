@@ -3,6 +3,7 @@
 //! The bot only ever reads `config.toml`. Anything that changes at runtime
 //! lives in the database instead.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -17,6 +18,107 @@ pub struct Config {
     pub discord: DiscordConfig,
     pub logging: LoggingConfig,
     pub database: DatabaseConfig,
+    pub ai: AiConfig,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiConfig {
+    /// Provider used until the bot owner picks another one with `/aiconfig provider`.
+    pub default_provider: String,
+    pub system_prompt: String,
+    /// Only messages younger than this go into the prompt as context.
+    pub history_hours: u32,
+    /// At most this many earlier messages go into the prompt (Discord allows 1–100).
+    pub history_messages: u8,
+    /// Probability (0–1) of an unprompted reply in auto-reply channels.
+    pub auto_reply_chance: f64,
+    /// Minimum time between two AI replies in one channel.
+    pub min_interval_secs: u64,
+    /// Limit for a whole answer, including retries and fallback models.
+    pub timeout_secs: u64,
+    /// Retries of one model after a temporary error (rate limit, server error).
+    pub max_retries: u32,
+    /// Empty: AI is disabled and the bot does not ask for the Message Content intent.
+    pub providers: BTreeMap<String, ProviderConfig>,
+}
+
+impl Default for AiConfig {
+    fn default() -> Self {
+        Self {
+            default_provider: String::new(),
+            system_prompt: "You are a friendly Discord bot. Keep responses concise and useful."
+                .into(),
+            history_hours: 12,
+            history_messages: 50,
+            auto_reply_chance: 0.2,
+            min_interval_secs: 6,
+            timeout_secs: 35,
+            max_retries: 2,
+            providers: BTreeMap::new(),
+        }
+    }
+}
+
+impl AiConfig {
+    fn validate(&self) -> Result<()> {
+        if self.providers.is_empty() {
+            return Ok(());
+        }
+        if !self.providers.contains_key(&self.default_provider) {
+            bail!(
+                "ai.default_provider \"{}\" is not one of [ai.providers]",
+                self.default_provider
+            );
+        }
+        if !(1..=100).contains(&self.history_messages) {
+            bail!("ai.history_messages must be between 1 and 100");
+        }
+        if !(0.0..=1.0).contains(&self.auto_reply_chance) {
+            bail!("ai.auto_reply_chance must be between 0 and 1");
+        }
+        if self.timeout_secs == 0 {
+            bail!("ai.timeout_secs must be at least 1");
+        }
+        for (name, provider) in &self.providers {
+            if provider.api_key_env.is_none() && provider.kind != ProviderKind::Openai {
+                bail!("ai.providers.{name}.api_key_env is required for this kind");
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderConfig {
+    pub kind: ProviderKind,
+    pub model: String,
+    /// Tried in order when the model does not exist or keeps failing.
+    #[serde(default)]
+    pub fallback_models: Vec<String>,
+    /// Environment variable with the API key (the key itself never goes into the config).
+    /// Optional for `openai` (local servers like Ollama need none).
+    pub api_key_env: Option<String>,
+    /// API base URL, e.g. `http://localhost:11434/v1` for Ollama; the provider's own by default.
+    pub base_url: Option<String>,
+    /// Not sent when unset (the model's default).
+    pub temperature: Option<f32>,
+    #[serde(default = "default_max_output_tokens")]
+    pub max_output_tokens: u32,
+}
+
+fn default_max_output_tokens() -> u32 {
+    500
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProviderKind {
+    Gemini,
+    Anthropic,
+    /// OpenAI chat completions API, also OpenRouter, Ollama, llama.cpp, …
+    Openai,
 }
 
 #[derive(Debug, Deserialize)]
@@ -87,6 +189,7 @@ impl Config {
         if config.logging.keep_days == 0 {
             bail!("logging.keep_days must be at least 1");
         }
+        config.ai.validate()?;
         Ok(config)
     }
 }
@@ -157,6 +260,42 @@ mod tests {
         assert_eq!(config.logging.level, "debug,serenity=warn");
         assert_eq!(config.logging.dir, PathBuf::from("/var/log/rpbot"));
         assert_eq!(config.logging.keep_days, 3);
+    }
+
+    #[test]
+    fn ai_config() {
+        let config = Config::parse(
+            r#"
+            [ai]
+            default_provider = "local"
+
+            [ai.providers.local]
+            kind = "openai"
+            model = "llama"
+            base_url = "http://localhost:11434/v1"
+            "#,
+        )
+        .unwrap();
+        let provider = &config.ai.providers["local"];
+        assert_eq!(provider.kind, ProviderKind::Openai);
+        assert_eq!(provider.max_output_tokens, 500);
+        assert_eq!(provider.temperature, None);
+        assert_eq!(config.ai.history_messages, 50);
+
+        // Unknown default provider, missing API key, out-of-range history.
+        assert!(Config::parse("[ai.providers.a]\nkind = \"openai\"\nmodel = \"m\"").is_err());
+        assert!(
+            Config::parse(
+                "[ai]\ndefault_provider = \"g\"\n[ai.providers.g]\nkind = \"gemini\"\nmodel = \"m\""
+            )
+            .is_err()
+        );
+        assert!(
+            Config::parse(
+                "[ai]\ndefault_provider = \"a\"\nhistory_messages = 0\n[ai.providers.a]\nkind = \"openai\"\nmodel = \"m\""
+            )
+            .is_err()
+        );
     }
 
     #[test]

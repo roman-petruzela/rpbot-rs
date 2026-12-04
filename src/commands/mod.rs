@@ -1,6 +1,7 @@
 //! Slash commands, grouped by feature area.
 
 mod admin;
+mod ai;
 mod autorole;
 mod core;
 mod embed;
@@ -32,6 +33,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         fun::random(),
         fun::eight_ball(),
         fun::quote(),
+        ai::ai(),
         voice::voicerooms(),
         voice::voice(),
     ]

@@ -13,7 +13,7 @@ use crate::bot::{Context, UNKNOWN_CHANNEL, discord_error_code};
 use crate::db::settings;
 
 /// Discord's message length limit in characters.
-const MAX_MESSAGE_CHARS: usize = 2000;
+pub const MAX_MESSAGE_CHARS: usize = 2000;
 
 /// Sends `text` to the log channel of the command's guild in the background.
 /// Does nothing outside a guild or without a log channel; failures only go to the log file.

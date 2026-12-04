@@ -9,6 +9,7 @@ use poise::serenity_prelude::{self as serenity, Mentionable};
 use poise::{CreateReply, FrameworkError};
 use sqlx::SqlitePool;
 
+use crate::ai::Ai;
 use crate::config::Config;
 use crate::db::channels;
 use crate::guild_log;
@@ -18,6 +19,8 @@ pub struct Data {
     pub started_at: Instant,
     pub pool: SqlitePool,
     pub backup_dir: PathBuf,
+    /// `None` when no AI provider is configured.
+    pub ai: Option<Ai>,
 }
 
 pub type Error = anyhow::Error;
@@ -71,6 +74,8 @@ pub async fn run(
     let dev_guild = config.discord.dev_guild_id.map(serenity::GuildId::new);
     let started_at = Instant::now();
     let backup_dir = config.database.backup_dir.clone();
+    let ai = Ai::new(&config.ai)?;
+    let ai_enabled = ai.is_some();
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -112,6 +117,7 @@ pub async fn run(
                     started_at,
                     pool,
                     backup_dir,
+                    ai,
                 })
             })
         })
@@ -119,9 +125,15 @@ pub async fn run(
 
     // Only what is used: GUILD_MEMBERS (privileged, "Server Members Intent" in the Developer
     // Portal) for the auto-role on join, GUILD_VOICE_STATES for temporary voice rooms.
-    let intents = serenity::GatewayIntents::GUILDS
+    let mut intents = serenity::GatewayIntents::GUILDS
         | serenity::GatewayIntents::GUILD_MEMBERS
         | serenity::GatewayIntents::GUILD_VOICE_STATES;
+    // AI reads messages and the channel history. MESSAGE_CONTENT is privileged ("Message
+    // Content Intent" in the Developer Portal), so it is only requested when AI is configured.
+    if ai_enabled {
+        intents |=
+            serenity::GatewayIntents::GUILD_MESSAGES | serenity::GatewayIntents::MESSAGE_CONTENT;
+    }
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
         .await
