@@ -3,6 +3,11 @@
 //! This module is the only place with SQL. Commands call the repository
 //! functions instead of writing queries themselves.
 
+pub mod channels;
+pub mod eight_ball;
+pub mod quotes;
+pub mod settings;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
