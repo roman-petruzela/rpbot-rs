@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.4.0] - 2026-12-04
+
+### Features
+
+- **autorole:** Give new members a role
+- **voice:** Add temporary voice rooms
+- **voice:** Add /voice lock and /voice deny
+
+### Documentation
+
+- Document auto-role and temporary voice rooms
+
 ## [0.3.0] - 2026-12-04
 
 ### Features
