@@ -1,0 +1,20 @@
+[package]
+name = "rpbot"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Discord bot for RP servers (Rust rewrite of rpbot)"
+license = "MIT"
+repository = "https://github.com/roman-petruzela/rpbot-rs"
+publish = false
+
+[dependencies]
+mimalloc = "0.1.52"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+# A panic inside one command must not take down the whole bot.
+panic = "unwind"
