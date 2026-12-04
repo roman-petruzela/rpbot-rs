@@ -1,3 +1,5 @@
+mod bot;
+mod commands;
 mod config;
 mod logging;
 mod panic;
@@ -11,7 +13,8 @@ use crate::config::Config;
 #[global_allocator]
 static GLOBAL: MiMalloc = MiMalloc;
 
-fn main() -> Result<()> {
+#[tokio::main]
+async fn main() -> Result<()> {
     // `.env` is optional: on the phone the service manager provides the environment.
     match dotenvy::dotenv() {
         Err(err) if !err.not_found() => return Err(err).context("cannot load .env"),
@@ -19,11 +22,17 @@ fn main() -> Result<()> {
     }
 
     let config = Config::load(&Config::path())?;
-    let _token = config::discord_token()?;
+    let token = config::discord_token()?;
+    // Dropped at the end of main, which flushes the log file.
     let _log_guard = logging::init(&config.logging)?;
     panic::install(config.logging.dir.clone());
 
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "rpbot starting");
     tracing::debug!(?config, "configuration loaded");
-    Ok(())
+
+    let result = bot::run(&config, token).await;
+    if let Err(err) = &result {
+        tracing::error!("fatal: {err:#}");
+    }
+    result
 }
