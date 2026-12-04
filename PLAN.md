@@ -49,9 +49,10 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] Upozornění do log kanálu po startu po neočekávaném ukončení (značka `logs/rpbot.running`)
  
 ## Fáze 3 – Auto-role + voice → v0.4.0
-- [ ] Auto-role pro nové členy (`/autorole`)
-- [ ] Dočasné voice místnosti (trigger kanál, šablona názvu, mazání prázdných, úklid po restartu)
-- [ ] `/voice lock`, `/voice deny`
+- [x] Auto-role pro nové členy (`/autorole show|set|off`, intent `GUILD_MEMBERS` vždy zapnutý)
+- [x] Dočasné voice místnosti (`/voicerooms`, migrace 0003 `temp_voice_channels`, oprávnění podle
+      trigger kanálu, mazání prázdných, úklid při `GuildCreate`)
+- [x] `/voice lock`, `/voice deny` (jen dočasné místnosti, vlastník nebo Manage Channels; deny odpojí)
  
 ## Fáze 4 – Fun → v0.5.0
 - [ ] `/pero`, `/mince`, `/random`, `/8ball`, `/quote add|random`

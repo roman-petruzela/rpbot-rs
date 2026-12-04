@@ -14,10 +14,12 @@ serenity and handles slash commands via poise. Target platform: low-power Linux 
 | `logging.rs` | tracing subscriber: console + daily rotated files, filter from `RUST_LOG` or config |
 | `panic.rs` | Panic hook writing `crash-<timestamp>.log` synchronously; run marker detecting unclean exits |
 | `bot.rs` | poise framework, shared `Data`, command registration, global error handler, channel allowlist check, signal handling and shutdown |
+| `events.rs` | poise event handler: routes gateway events (member joined, voice state changed, guild available) |
+| `voice_rooms.rs` | Temporary voice rooms: creating, deleting empty ones, clean-up when a guild becomes available |
 | `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
-| `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `quotes`, `eight_ball`) – the only place with SQL |
+| `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `embed`: `/embed`, *Upravit embed*) |
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*) |
 
 Planned (see `PLAN.md`): `ai/` (`AiProvider` trait with Gemini, Anthropic, OpenAI-compatible), `music/` (songbird + yt-dlp).
 
@@ -36,12 +38,13 @@ which is not crash-safe and cannot hold per-guild data.
 
 ## Database
 
-- **sqlx + SQLite** (bundled, statically linked). Tables: `guild_settings`, `allowed_channels`, `quotes`
-  (per guild), `eight_ball_answers` (shared). Discord IDs are `INTEGER` (i64), tables are `STRICT`.
+- **sqlx + SQLite** (bundled, statically linked). Tables: `guild_settings`, `allowed_channels`,
+  `temp_voice_channels`, `quotes` (per guild), `eight_ball_answers` (shared). Discord IDs are `INTEGER` (i64), tables are `STRICT`.
 - **Migrations** live in `migrations/`, are embedded into the binary by `sqlx::migrate!()` and applied on
   every start before the bot connects. sqlx records each applied migration with a checksum in
   `_sqlx_migrations`, so every migration runs exactly once and a released migration must never be edited.
-  `0002` dropped the rules columns once rules became ordinary `/embed` messages. Later phases add their
+  `0002` dropped the rules columns once rules became ordinary `/embed` messages, `0003` added
+  `temp_voice_channels`. Later phases add their
   own migrations (AI settings in phase 5, music queue in phase 6).
 - **Pool**: up to 4 connections, created in `main`, shared through `Data`, closed after the bot
   disconnects (waits for running queries and checkpoints the WAL).
@@ -65,8 +68,8 @@ which is not crash-safe and cannot hold per-guild data.
 3. Initialise logging, then install the panic hook.
 4. Open the database and apply migrations. With `import-legacy` the import runs now and the process
    exits without connecting to Discord (no token needed).
-5. Build the poise framework and connect to the gateway with minimal intents (`GUILDS` for now;
-   later phases add only what they need).
+5. Build the poise framework and connect to the gateway with only the intents in use: `GUILDS`,
+   `GUILD_MEMBERS` (privileged, auto-role) and `GUILD_VOICE_STATES` (voice rooms).
 6. Before connecting, `main` checks and recreates the run marker `logs/rpbot.running`
    (see *Shutdown and failures*).
 7. On the first `Ready` event poise runs `setup`: registers slash commands (in `dev_guild_id`
@@ -93,6 +96,25 @@ Discord interaction → serenity gateway event → poise finds the command → b
   The user always gets a short Czech ephemeral message, the log file gets the full error chain, and only
   what the server's admins can act on (command errors, panics, permission denials) also goes to the
   guild's log channel.
+
+## Gateway events
+
+poise passes every gateway event to `events::handle` (events arriving before `setup` finishes wait for it).
+Errors there have no user to answer, so `on_error` only writes them to the log file; failures the guild's
+admins can fix (missing permissions, deleted role) are sent to the log channel by the handler itself.
+
+- **Auto-role** (`GuildMemberAddition`): gives the role from `guild_settings`; a deleted role
+  (*Unknown Role*, 10011) unsets the setting.
+- **Voice rooms** (`VoiceStateUpdate`): changes that keep the channel (mute, stream) are ignored before
+  any database access. Joining the trigger channel creates a room in the same category with the trigger
+  channel's permission overwrites (a private category stays private) plus allows for the bot and the owner,
+  stores it in `temp_voice_channels`, then moves the member. When the cache shows a stored room empty, it is
+  deleted and forgotten; a room that cannot be deleted stays stored and is retried later.
+- **Clean-up** (`GuildCreate`: start-up, reconnect, bot added): stored rooms that no longer exist are
+  forgotten, empty ones deleted, and members already waiting in the trigger channel get one shared room.
+- **`/voice lock|deny`** only work in a stored room, for its owner or members with Manage Channels there.
+  They toggle a deny overwrite; lifting it removes the deny instead of adding an allow, so it never
+  bypasses a lock or a private category.
 
 ## Discord log channel
 
@@ -148,6 +170,9 @@ bot-wide error (gateway, database) would leak into every server's channel.
 | Log channel per guild, explicit `guild_log` calls | Each server's admins see only their server; no logging loops | tracing layer forwarding WARN/ERROR (no guild, would leak between servers) |
 | `/embed` + edit context menu instead of `/pravidla` | General purpose; the message itself stores the content, rules are edited in place | Rules text in the database (server-specific, Python bot) |
 | `/roleall` lists members over HTTP | No member cache, no member events; only the portal intent switch is needed | `GUILD_MEMBERS` gateway intent with a full member cache |
+| Temporary rooms stored in SQLite | Empty rooms are deleted even after a restart or crash | In-memory set (Python bot, rooms left behind forever) |
+| Rooms copy the trigger channel's overwrites | Respects private categories, admins control room permissions via the trigger | Fixed overwrites (Python bot, rooms visible to everyone) |
+| `GUILD_MEMBERS` intent always on | The join event needs it; `/roleall` needs the portal switch anyway | Config switch to run without auto-role |
 | Restart by exit code 75 | Process starts clean, the service manager stays in control | `exec` self (Python bot), restart loop inside the process |
 | Run marker file for unclean exits | Detects kills and power loss, not only panics | Comparing crash log times with the start time |
 | Native ARM build in Alpine | Real musl toolchain, static binary, no cross-compilation setup | `cross`, `cargo-zigbuild` |

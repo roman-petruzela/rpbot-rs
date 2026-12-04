@@ -14,6 +14,9 @@ Currently implemented:
 - Slash commands `/ping` and `/status` (version, uptime, memory, latency, server count)
 - Server administration: per-server log channel, channel allowlist for commands, embed messages
   (rules, announcements) editable in place, giving a role to every member
+- Auto-role for new members
+- Temporary voice rooms: joining a trigger channel creates a room for the member, empty rooms are
+  deleted (also those left behind by a restart); the owner can lock the room or deny members
 - Czech, ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
@@ -24,11 +27,11 @@ Currently implemented:
 ## Requirements
 
 - A Discord application with a bot user ([Developer Portal](https://discord.com/developers/applications)).
-  Only `/roleall` needs a privileged intent: enable **Server Members Intent** (Bot → Privileged Gateway
-  Intents) to use it.
+  Enable **Server Members Intent** (Bot → Privileged Gateway Intents): the auto-role and `/roleall` need
+  it, and without it the bot cannot connect ("Disallowed intents").
 - Invite the bot with the `bot` and `applications.commands` scopes and the permissions View Channels,
-  Send Messages, Embed Links, Attach Files and Manage Roles (for `/roleall`; the bot's role must be above
-  the roles it gives out).
+  Send Messages, Embed Links, Attach Files, Manage Roles (auto-role, `/roleall`, `/voice`; the bot's role
+  must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms).
 - To build from source: Rust (stable, 1.94+).
 
 ## Installation
@@ -79,9 +82,13 @@ cargo build --release
 | `/embed [channel] [image]` | Opens a form (title, text, colour `#RRGGBB`) and posts an embed message, e.g. server rules. The image is uploaded with the message. |
 | *Upravit embed* | Message context menu (right click → Apps). Edits an embed posted by the bot, keeping its image. |
 | `/roleall <role>` | Gives a role to every member except bots. Needs Server Members Intent and Manage Roles. |
+| `/autorole show\|set\|off` | Role every new member gets when joining the server. |
+| `/voicerooms show\|set <channel> [name]\|off` | Temporary voice rooms. Joining the trigger channel creates a room next to it with the trigger channel's permissions and moves the member there; `{name}` in the name is the member's display name (default `Místnost {name}`). Empty rooms are deleted. |
+| `/voice lock` | For the room owner: locks / unlocks the room for everyone else. |
+| `/voice deny <member>` | For the room owner: denies / allows one member (a denied member in the room is disconnected). |
 | `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
 
-All commands except `/ping` and `/status` require the Administrator permission (Discord hides them from
+All commands except `/ping`, `/status` and `/voice` require the Administrator permission (Discord hides them from
 other members); `/backup`, `/restart` and `/shutdown` additionally only work for the bot owner.
 Replies to admin commands are only visible to the person who used them.
 
