@@ -17,6 +17,7 @@ Currently implemented:
 - Auto-role for new members
 - Temporary voice rooms: joining a trigger channel creates a room for the member, empty rooms are
   deleted (also those left behind by a restart); the owner can lock the room or deny members
+- Fun commands: `/pero`, `/mince`, `/random`, `/8ball` (default answers included) and quotes per server
 - Czech, ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
@@ -86,9 +87,15 @@ cargo build --release
 | `/voicerooms show\|set <channel> [name]\|off` | Temporary voice rooms. Joining the trigger channel creates a room next to it with the trigger channel's permissions and moves the member there; `{name}` in the name is the member's display name (default `Místnost {name}`). Empty rooms are deleted. |
 | `/voice lock` | For the room owner: locks / unlocks the room for everyone else. |
 | `/voice deny <member>` | For the room owner: denies / allows one member (a denied member in the room is disconnected). |
+| `/pero` | Random size 1–30 cm. |
+| `/mince` | Coin flip. |
+| `/random [od] [do]` | Random number: 0–100 without arguments, 0–N with one, otherwise between the two (any order). |
+| `/8ball <question>` | Magic 8-ball answer. Default answers come with the bot, more can be imported. |
+| `/quote add <quote> [author]` | Saves a quote of this server; the author defaults to you. |
+| `/quote random` | Random quote of this server. Replies repeating member text never ping anyone. |
 | `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
 
-All commands except `/ping`, `/status` and `/voice` require the Administrator permission (Discord hides them from
+All commands except `/ping`, `/status`, `/voice` and the fun commands require the Administrator permission (Discord hides them from
 other members); `/backup`, `/restart` and `/shutdown` additionally only work for the bot owner.
 Replies to admin commands are only visible to the person who used them.
 

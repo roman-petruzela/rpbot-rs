@@ -19,7 +19,7 @@ serenity and handles slash commands via poise. Target platform: low-power Linux 
 | `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
 | `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*) |
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`) |
 
 Planned (see `PLAN.md`): `ai/` (`AiProvider` trait with Gemini, Anthropic, OpenAI-compatible), `music/` (songbird + yt-dlp).
 
@@ -44,7 +44,7 @@ which is not crash-safe and cannot hold per-guild data.
   every start before the bot connects. sqlx records each applied migration with a checksum in
   `_sqlx_migrations`, so every migration runs exactly once and a released migration must never be edited.
   `0002` dropped the rules columns once rules became ordinary `/embed` messages, `0003` added
-  `temp_voice_channels`. Later phases add their
+  `temp_voice_channels`, `0004` seeds default 8ball answers. Later phases add their
   own migrations (AI settings in phase 5, music queue in phase 6).
 - **Pool**: up to 4 connections, created in `main`, shared through `Data`, closed after the bot
   disconnects (waits for running queries and checkpoints the WAL).
@@ -165,6 +165,9 @@ bot-wide error (gateway, database) would leak into every server's channel.
 | SQLite with sqlx | Single file, no server process to run, compile-time checked SQL, built-in migrations | JSON files (Python bot, not crash-safe), `rusqlite` (sync, no checked queries), Postgres (needs a server) |
 | Free repository functions over `SqliteExecutor` | Work with the pool and in transactions, no struct boilerplate | Repository structs/traits (only needed for mocking, in-memory SQLite is used in tests instead) |
 | 8ball answers shared, the rest per guild | Same answer list on every server, settings and quotes belong to one server | Per-guild answers |
+| Random rows picked by SQL (`ORDER BY RANDOM() LIMIT 1`) | Only one row is loaded, not the whole list | Load all rows and pick in Rust (Python bot read the whole file) |
+| Fun replies never ping (`allowed_mentions` empty) | They repeat text written by members, e.g. `@everyone` in a question or quote | Default mentions (Python bot) |
+| Default 8ball answers from a migration | `/8ball` works on a fresh install; `ON CONFLICT DO NOTHING` keeps imported answers | Fallback list in code (answers in two places) |
 | `/backup` keeps the file on disk | The database holds every server's data, uploading it to one server would leak the others | Send the file as an attachment |
 | Admin permission enforced by Discord and by poise | Hidden from members and cannot be opened by a mistaken override | Only `default_member_permissions` (allows delegation via Integrations) |
 | Log channel per guild, explicit `guild_log` calls | Each server's admins see only their server; no logging loops | tracing layer forwarding WARN/ERROR (no guild, would leak between servers) |

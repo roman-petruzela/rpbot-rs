@@ -55,8 +55,9 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] `/voice lock`, `/voice deny` (jen dočasné místnosti, vlastník nebo Manage Channels; deny odpojí)
  
 ## Fáze 4 – Fun → v0.5.0
-- [ ] `/pero`, `/mince`, `/random`, `/8ball`, `/quote add|random`
-- [ ] `/gragas_jumpscare` (připravit, zvuk dokončit ve fázi 6)
+- [x] `/pero`, `/mince`, `/random`, `/8ball` (migrace 0004 = výchozí odpovědi), `/quote add|random`;
+      odpovědi s textem od členů nikoho nepingnou
+- [x] ~~`/gragas_jumpscare`~~ → celý přesunut do fáze 6 (bez songbirdu by to byl prázdný stub)
  
 ## Fáze 5 – AI → v0.6.0
 - [ ] Migrace: AI nastavení per guild, aktivní AI provider
@@ -73,7 +74,7 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [ ] songbird + yt-dlp, `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`
 - [ ] Persistence fronty v DB (vlastní migrace), obnova po restartu
 - [ ] Odpojení při prázdném kanálu / nečinnosti
-- [ ] Dokončit `/gragas_jumpscare`
+- [ ] `/gragas_jumpscare` (přehraje zvuk členovi ve voice)
  
 ## Fáze 7 – Deploy → v0.8.0
 - [ ] Service soubory pro OpenRC i systemd (vlastní uživatel `rpbot`, automatický restart, data v
