@@ -5,11 +5,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context as _, Result, bail};
-use poise::serenity_prelude as serenity;
+use poise::serenity_prelude::{self as serenity, Mentionable};
 use poise::{CreateReply, FrameworkError};
 use sqlx::SqlitePool;
 
 use crate::config::Config;
+use crate::guild_log;
 
 /// State shared by all commands and event handlers.
 pub struct Data {
@@ -34,6 +35,19 @@ pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()>
         .options(poise::FrameworkOptions {
             commands: crate::commands::all(),
             on_error: |error| Box::pin(on_error(error)),
+            pre_command: |ctx| {
+                Box::pin(async move {
+                    guild_log::send(
+                        ctx,
+                        format!(
+                            "Příkaz `/{}` použil {} v {}.",
+                            ctx.command().qualified_name,
+                            ctx.author().mention(),
+                            ctx.channel_id().mention()
+                        ),
+                    );
+                })
+            },
             ..Default::default()
         })
         .setup(move |ctx, ready, framework| {
@@ -46,6 +60,11 @@ pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()>
                 }
                 .context("cannot register slash commands")?;
                 tracing::info!(count = commands.len(), ?dev_guild, "slash commands registered");
+                guild_log::broadcast(
+                    ctx.http.clone(),
+                    pool.clone(),
+                    format!("Bot je online (verze {}).", env!("CARGO_PKG_VERSION")),
+                );
                 Ok(Data {
                     started_at,
                     pool,
@@ -96,20 +115,31 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
     };
     let command = ctx.command().qualified_name.as_ref();
     let user = ctx.author().name.as_str();
+    // Who and where, for the guild's log channel.
+    let origin = format!(
+        "`/{command}` ({} v {})",
+        ctx.author().mention(),
+        ctx.channel_id().mention()
+    );
+    // Only what the guild's admins can act on goes to the log channel.
+    let mut log = None;
     let message = match &error {
         FrameworkError::Command { error, .. } => {
             tracing::error!(command, user, "command failed: {error:#}");
+            log = Some(format!("Chyba v {origin}: {error:#}"));
             "Při zpracování příkazu nastala chyba.".to_owned()
         }
         FrameworkError::CommandPanic { payload, .. } => {
             // The panic hook has already written the crash log with a backtrace.
             tracing::error!(command, user, ?payload, "command panicked");
+            log = Some(format!("Pád v {origin}, podrobnosti jsou v crash logu."));
             "Nastala vnitřní chyba bota.".to_owned()
         }
         FrameworkError::CommandCheckFailed {
             error: Some(error), ..
         } => {
             tracing::error!(command, user, "command check failed: {error:#}");
+            log = Some(format!("Chyba v {origin}: {error:#}"));
             "Při zpracování příkazu nastala chyba.".to_owned()
         }
         FrameworkError::CommandCheckFailed { error: None, .. } => {
@@ -138,10 +168,12 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
         }
         FrameworkError::MissingUserPermissions { .. } => {
             tracing::warn!(command, user, "user is missing permissions");
+            log = Some(format!("Nedostatečná oprávnění: {origin}."));
             "Tento příkaz je určen pouze administrátorům.".to_owned()
         }
         FrameworkError::NotAnOwner { .. } => {
             tracing::warn!(command, user, "non-owner used an owners-only command");
+            log = Some(format!("Příkaz jen pro vlastníka bota: {origin}."));
             "Tento příkaz může použít jen vlastník bota.".to_owned()
         }
         FrameworkError::GuildOnly { .. } => "Tento příkaz lze použít jen na serveru.".to_owned(),
@@ -157,6 +189,9 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
     let reply = CreateReply::default().content(message).ephemeral(true);
     if let Err(err) = ctx.send(reply).await {
         tracing::warn!(command, "cannot send error reply: {err}");
+    }
+    if let Some(text) = log {
+        guild_log::send(ctx, text);
     }
 }
 
