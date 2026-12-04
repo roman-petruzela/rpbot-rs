@@ -14,14 +14,15 @@ serenity and handles slash commands via poise. Target platform: low-power Linux 
 | `logging.rs` | tracing subscriber: console + daily rotated files, filter from `RUST_LOG` or config |
 | `panic.rs` | Panic hook writing `crash-<timestamp>.log` synchronously; run marker detecting unclean exits |
 | `bot.rs` | poise framework, shared `Data`, command registration, global error handler, channel allowlist check, signal handling and shutdown |
-| `events.rs` | poise event handler: routes gateway events (member joined, voice state changed, guild available) |
+| `events.rs` | poise event handler: routes gateway events (member joined, voice state changed, guild available, message) |
+| `ai/` | AI chat: `AiProvider` trait with `gemini`, `anthropic`, `openai` (HTTP via reqwest), `Ai` (model fallback, retries, timeout, per-channel rate limit), `prompt` (prompt text, splitting answers), `chat` (answering messages, channel access, history) |
 | `voice_rooms.rs` | Temporary voice rooms: creating, deleting empty ones, clean-up when a guild becomes available |
 | `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
-| `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`) – the only place with SQL |
+| `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`) |
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`; `ai`: `/ai`, `/aiconfig`) |
 
-Planned (see `PLAN.md`): `ai/` (`AiProvider` trait with Gemini, Anthropic, OpenAI-compatible), `music/` (songbird + yt-dlp).
+Planned (see `PLAN.md`): `music/` (songbird + yt-dlp).
 
 ## Configuration and data
 
@@ -39,13 +40,13 @@ which is not crash-safe and cannot hold per-guild data.
 ## Database
 
 - **sqlx + SQLite** (bundled, statically linked). Tables: `guild_settings`, `allowed_channels`,
-  `temp_voice_channels`, `quotes` (per guild), `eight_ball_answers` (shared). Discord IDs are `INTEGER` (i64), tables are `STRICT`.
+  `temp_voice_channels`, `ai_channels`, `quotes` (per guild), `eight_ball_answers` and `bot_settings` (shared). Discord IDs are `INTEGER` (i64), tables are `STRICT`.
 - **Migrations** live in `migrations/`, are embedded into the binary by `sqlx::migrate!()` and applied on
   every start before the bot connects. sqlx records each applied migration with a checksum in
   `_sqlx_migrations`, so every migration runs exactly once and a released migration must never be edited.
   `0002` dropped the rules columns once rules became ordinary `/embed` messages, `0003` added
-  `temp_voice_channels`, `0004` seeds default 8ball answers. Later phases add their
-  own migrations (AI settings in phase 5, music queue in phase 6).
+  `temp_voice_channels`, `0004` seeds default 8ball answers, `0005` adds the AI switch, AI channels and the
+  bot-wide AI provider. The music queue (phase 6) gets its own migration.
 - **Pool**: up to 4 connections, created in `main`, shared through `Data`, closed after the bot
   disconnects (waits for running queries and checkpoints the WAL).
 - **Pragmas**: WAL journal (readers never block the writer, crash-safe), `synchronous=NORMAL`
@@ -69,7 +70,9 @@ which is not crash-safe and cannot hold per-guild data.
 4. Open the database and apply migrations. With `import-legacy` the import runs now and the process
    exits without connecting to Discord (no token needed).
 5. Build the poise framework and connect to the gateway with only the intents in use: `GUILDS`,
-   `GUILD_MEMBERS` (privileged, auto-role) and `GUILD_VOICE_STATES` (voice rooms).
+   `GUILD_MEMBERS` (privileged, auto-role) and `GUILD_VOICE_STATES` (voice rooms); with an AI provider
+   configured also `GUILD_MESSAGES` and `MESSAGE_CONTENT` (privileged). A missing AI API key variable
+   stops the start here.
 6. Before connecting, `main` checks and recreates the run marker `logs/rpbot.running`
    (see *Shutdown and failures*).
 7. On the first `Ready` event poise runs `setup`: registers slash commands (in `dev_guild_id`
@@ -115,6 +118,32 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
 - **`/voice lock|deny`** only work in a stored room, for its owner or members with Manage Channels there.
   They toggle a deny overwrite; lifting it removes the deny instead of adding an allow, so it never
   bypasses a lock or a private category.
+
+## AI
+
+- **Providers**: `AiProvider::generate(model, system, prompt)` returns the text and finish reason, or a
+  `CallError` classified by HTTP status: 404 = model not available, 408/429/5xx/network = transient,
+  anything else = fatal. Each provider is a few lines of JSON over `reqwest` (the same 0.12 version and
+  rustls as serenity, so no second HTTP stack); `openai` covers every OpenAI-compatible server through
+  `base_url`. The trait returns a boxed future so providers are trait objects chosen by name at runtime.
+- **`Ai::generate`**: tries the main model, then the fallback models. A transient error is retried with
+  backoff (1 s, 2 s, …), then the next model is tried; a missing model is skipped at once; a fatal error
+  (bad key, bad request) stops. The whole answer is bounded by `timeout_secs`.
+- **Who decides**: providers and models are in `config.toml`, API keys in the environment. The active
+  provider is bot-wide (`bot_settings`), switched only by the bot owner, who pays for the keys; an unknown
+  stored name falls back to `default_provider`. Server admins turn AI on (`guild_settings.ai_enabled`,
+  off by default) and pick channels (`ai_channels`, empty = all; `auto_reply` = unprompted replies).
+- **Triggers** (`FullEvent::Message`): a mention of the bot, a reply to the bot, or with
+  `auto_reply_chance` any message in an auto-reply channel. Bots and DMs are ignored. `/ai <question>` is
+  the explicit way; both go through the same channel access check.
+- **Rate limit**: an in-memory map channel → last reply. The slot is taken *before* the request, so two
+  quick messages cannot both start one (the Python bot marked it after success). It resets on restart.
+- **Prompt**: the last `history_messages` channel messages younger than `history_hours` (one HTTP request,
+  mentions rendered as names) plus the new message, as one plain text prompt – it works the same with
+  every provider, chat roles would need alternating user/assistant turns for Anthropic.
+- **Answer**: split into messages of at most 2000 characters at line breaks or spaces, the first one a reply
+  to the message. Mentions never ping, the model could be asked to write `@everyone`. Failures go to the
+  guild's log channel; someone who asked directly also gets a short apology, an unprompted reply stays silent.
 
 ## Discord log channel
 
@@ -178,4 +207,9 @@ bot-wide error (gateway, database) would leak into every server's channel.
 | `GUILD_MEMBERS` intent always on | The join event needs it; `/roleall` needs the portal switch anyway | Config switch to run without auto-role |
 | Restart by exit code 75 | Process starts clean, the service manager stays in control | `exec` self (Python bot), restart loop inside the process |
 | Run marker file for unclean exits | Detects kills and power loss, not only panics | Comparing crash log times with the start time |
+| AI over plain HTTP (`reqwest`) | Three small JSON APIs; reuses serenity's HTTP stack | Provider SDK crates (immature, many dependencies) |
+| `AiProvider` as a trait object | Provider chosen by name from config at runtime, easy to add one | Enum over providers, generics |
+| AI provider bot-wide, owner-only | The owner pays for the API keys; admins only switch AI on/off and pick channels | Provider per server chosen by its admins |
+| Message Content intent only with AI configured | Bots without AI need no extra portal switch | Always on (like `GUILD_MEMBERS`) |
+| `/ai` and `/aiconfig` as two commands | Discord sets visibility per top-level command; `/ai` is for everyone, `/aiconfig` for admins | `/ai ask` under an admin-only `/ai` |
 | Native ARM build in Alpine | Real musl toolchain, static binary, no cross-compilation setup | `cross`, `cargo-zigbuild` |

@@ -18,6 +18,8 @@ Currently implemented:
 - Temporary voice rooms: joining a trigger channel creates a room for the member, empty rooms are
   deleted (also those left behind by a restart); the owner can lock the room or deny members
 - Fun commands: `/pero`, `/mince`, `/random`, `/8ball` (default answers included) and quotes per server
+- AI chat (Gemini, Anthropic, any OpenAI-compatible API incl. Ollama): answers mentions, replies and
+  `/ai`, optionally joins conversations in chosen channels; uses the recent channel history as context
 - Czech, ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
@@ -33,6 +35,8 @@ Currently implemented:
 - Invite the bot with the `bot` and `applications.commands` scopes and the permissions View Channels,
   Send Messages, Embed Links, Attach Files, Manage Roles (auto-role, `/roleall`, `/voice`; the bot's role
   must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms).
+- Only with AI configured: enable **Message Content Intent** as well (also needed to read the channel
+  history), and give the bot Read Message History.
 - To build from source: Rust (stable, 1.94+).
 
 ## Installation
@@ -61,7 +65,7 @@ cargo build --release
 
 | File | Purpose |
 |---|---|
-| `.env` / environment | Secrets only: `DISCORD_TOKEN` (later AI API keys). Never commit it. |
+| `.env` / environment | Secrets only: `DISCORD_TOKEN` and AI API keys. Never commit it. |
 | `config.toml` | Static settings, read-only for the bot. Start from `config.example.toml`. |
 
 - `RPBOT_CONFIG` – path to the config file (default `config.toml` in the working directory).
@@ -70,6 +74,10 @@ cargo build --release
 - `database.backup_dir` – where `/backup` writes snapshots (default `data/backups`).
 - `discord.dev_guild_id` – register slash commands only in one server (instant updates, useful for testing).
   Without it commands are registered globally.
+- `[ai]` – history window, auto-reply chance, rate limit, timeout and retries; `[ai.providers.<name>]` –
+  `kind` (`gemini`, `anthropic`, `openai`), `model`, `fallback_models`, `api_key_env` (name of the
+  environment variable with the key), optional `base_url` (e.g. `http://localhost:11434/v1` for Ollama),
+  `temperature`, `max_output_tokens`. Without providers AI is off. See `config.example.toml`.
 
 ## Commands
 
@@ -93,10 +101,14 @@ cargo build --release
 | `/8ball <question>` | Magic 8-ball answer. Default answers come with the bot, more can be imported. |
 | `/quote add <quote> [author]` | Saves a quote of this server; the author defaults to you. |
 | `/quote random` | Random quote of this server. Replies repeating member text never ping anyone. |
+| `/ai <question>` | Asks the AI; the recent messages of the channel are sent along as context. The bot also answers when mentioned or replied to. |
+| `/aiconfig status\|on\|off` | AI in this server (off by default), active provider and model, AI channels. |
+| `/aiconfig channel add <channel> [auto]\|remove <channel>` | Channels where AI answers (empty list = all). With `auto` the bot sometimes joins the conversation unprompted (`ai.auto_reply_chance`). |
+| `/aiconfig provider [name]` | Bot owner only. Switches the AI provider for every server (without a name lists the providers). |
 | `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
 
-All commands except `/ping`, `/status`, `/voice` and the fun commands require the Administrator permission (Discord hides them from
-other members); `/backup`, `/restart` and `/shutdown` additionally only work for the bot owner.
+All commands except `/ping`, `/status`, `/voice`, `/ai` and the fun commands require the Administrator permission (Discord hides them from
+other members); `/backup`, `/restart`, `/shutdown` and `/aiconfig provider` additionally only work for the bot owner.
 Replies to admin commands are only visible to the person who used them.
 
 ### Exit codes

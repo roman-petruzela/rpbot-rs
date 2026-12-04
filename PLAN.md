@@ -60,13 +60,15 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] ~~`/gragas_jumpscare`~~ → celý přesunut do fáze 6 (bez songbirdu by to byl prázdný stub)
  
 ## Fáze 5 – AI → v0.6.0
-- [ ] Migrace: AI nastavení per guild, aktivní AI provider
-- [ ] Trait `AiProvider` + Gemini, Anthropic, OpenAI-compatible
-- [ ] Config providerů a modelů, fallback modely, timeouty, retry na přechodné chyby
-- [ ] Prompt s historií kanálu (okno hodin + limit zpráv), systémový prompt
-- [ ] Reakce na zmínku / reply / auto-reply s pravděpodobností, rate limit na kanál
-- [ ] Dlouhé odpovědi dělené na více zpráv
-- [ ] `/ai status|on|off|provider|channel add|remove`, `/ai ask`
+- [x] Migrace 0005: `ai_enabled` per guild, `ai_channels` (s `auto_reply`), `bot_settings.ai_provider`
+- [x] Trait `AiProvider` + Gemini, Anthropic, OpenAI-compatible (reqwest 0.12 sdílený se serenity)
+- [x] Config providerů a modelů, fallback modely, timeouty, retry na přechodné chyby (podle HTTP statusu)
+- [x] Prompt s historií kanálu (okno hodin + limit zpráv), systémový prompt
+- [x] Reakce na zmínku / reply / auto-reply s pravděpodobností, rate limit na kanál (slot před voláním)
+- [x] Dlouhé odpovědi dělené na více zpráv (na hranici řádku/slova), nikoho nepingnou
+- [x] ~~`/ai status|on|off|provider|channel add|remove`, `/ai ask`~~ → `/ai <otázka>` pro všechny +
+      `/aiconfig status|on|off|channel add|remove|provider` (admin, `provider` jen owner, globální);
+      Message Content intent jen s nakonfigurovaným providerem
  
 ## Fáze 6 – Hudba → v0.7.0
 - [ ] **Nejdřív ověřit, že songbird podporuje Discord DAVE (E2EE voice, povinné od 03/2026).**
