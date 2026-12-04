@@ -1,5 +1,6 @@
 mod config;
 mod logging;
+mod panic;
 
 use anyhow::{Context, Result};
 use mimalloc::MiMalloc;
@@ -20,6 +21,7 @@ fn main() -> Result<()> {
     let config = Config::load(&Config::path())?;
     let _token = config::discord_token()?;
     let _log_guard = logging::init(&config.logging)?;
+    panic::install(config.logging.dir.clone());
 
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "rpbot starting");
     tracing::debug!(?config, "configuration loaded");
