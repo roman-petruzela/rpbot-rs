@@ -79,30 +79,103 @@ pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()>
 }
 
 async fn on_error(error: FrameworkError<'_, Data, Error>) {
-    match error {
-        FrameworkError::Setup {
-            error, framework, ..
-        } => {
-            // Without a successful setup poise never handles events, so stop instead of hanging.
-            tracing::error!("setup failed: {error:#}");
-            SETUP_FAILED.store(true, Ordering::Relaxed);
-            framework.shard_manager().shutdown_all().await;
-        }
-        FrameworkError::Command { error, ctx, .. } => {
-            tracing::error!(command = %ctx.command().qualified_name, "command failed: {error:#}");
-            let reply = CreateReply::default()
-                .content("Při zpracování příkazu nastala chyba.")
-                .ephemeral(true);
-            if let Err(err) = ctx.send(reply).await {
-                tracing::warn!("cannot send error reply: {err}");
-            }
-        }
-        other => {
-            if let Err(err) = poise::builtins::on_error(other).await {
-                tracing::error!("error while handling framework error: {err}");
-            }
-        }
+    if let FrameworkError::Setup {
+        error, framework, ..
+    } = error
+    {
+        // Without a successful setup poise never handles events, so stop instead of hanging.
+        tracing::error!("setup failed: {error:#}");
+        SETUP_FAILED.store(true, Ordering::Relaxed);
+        framework.shard_manager().shutdown_all().await;
+        return;
     }
+    let Some(ctx) = error.ctx() else {
+        // No command to answer: event handler errors, unknown interactions, prefix-only errors.
+        tracing::error!("{error}");
+        return;
+    };
+    let command = ctx.command().qualified_name.as_ref();
+    let user = ctx.author().name.as_str();
+    let message = match &error {
+        FrameworkError::Command { error, .. } => {
+            tracing::error!(command, user, "command failed: {error:#}");
+            "Při zpracování příkazu nastala chyba.".to_owned()
+        }
+        FrameworkError::CommandPanic { payload, .. } => {
+            // The panic hook has already written the crash log with a backtrace.
+            tracing::error!(command, user, ?payload, "command panicked");
+            "Nastala vnitřní chyba bota.".to_owned()
+        }
+        FrameworkError::CommandCheckFailed {
+            error: Some(error), ..
+        } => {
+            tracing::error!(command, user, "command check failed: {error:#}");
+            "Při zpracování příkazu nastala chyba.".to_owned()
+        }
+        FrameworkError::CommandCheckFailed { error: None, .. } => {
+            "Tento příkaz zde nelze použít.".to_owned()
+        }
+        FrameworkError::ArgumentParse { error, input, .. } => {
+            tracing::info!(command, user, ?input, "invalid argument: {error}");
+            "Neplatný argument příkazu.".to_owned()
+        }
+        FrameworkError::CommandStructureMismatch { description, .. } => {
+            tracing::warn!(command, "command structure mismatch: {description}");
+            "Příkaz se právě aktualizuje, zkus to za chvíli znovu.".to_owned()
+        }
+        FrameworkError::CooldownHit {
+            remaining_cooldown, ..
+        } => format!("Počkej ještě {} s.", remaining_cooldown.as_secs().max(1)),
+        FrameworkError::MissingBotPermissions {
+            missing_permissions,
+            ..
+        } => {
+            tracing::warn!(command, %missing_permissions, "bot is missing permissions");
+            format!(
+                "Chybí mi oprávnění: {}.",
+                permission_names(*missing_permissions)
+            )
+        }
+        FrameworkError::MissingUserPermissions { .. } => {
+            tracing::warn!(command, user, "user is missing permissions");
+            "Tento příkaz je určen pouze administrátorům.".to_owned()
+        }
+        FrameworkError::NotAnOwner { .. } => {
+            tracing::warn!(command, user, "non-owner used an owners-only command");
+            "Tento příkaz může použít jen vlastník bota.".to_owned()
+        }
+        FrameworkError::GuildOnly { .. } => "Tento příkaz lze použít jen na serveru.".to_owned(),
+        FrameworkError::DmOnly { .. } => {
+            "Tento příkaz lze použít jen v soukromých zprávách.".to_owned()
+        }
+        FrameworkError::NsfwOnly { .. } => "Tento příkaz lze použít jen v NSFW kanálu.".to_owned(),
+        other => {
+            tracing::error!(command, "{other}");
+            "Při zpracování příkazu nastala chyba.".to_owned()
+        }
+    };
+    let reply = CreateReply::default().content(message).ephemeral(true);
+    if let Err(err) = ctx.send(reply).await {
+        tracing::warn!(command, "cannot send error reply: {err}");
+    }
+}
+
+/// Permission names as shown in the Czech Discord client; unknown ones fall back to English.
+fn permission_names(permissions: serenity::Permissions) -> String {
+    use serenity::Permissions as P;
+    permissions
+        .iter()
+        .map(|permission| match permission {
+            P::ADMINISTRATOR => "Správce".to_owned(),
+            P::MANAGE_ROLES => "Spravovat role".to_owned(),
+            P::VIEW_CHANNEL => "Zobrazit kanály".to_owned(),
+            P::SEND_MESSAGES => "Posílat zprávy".to_owned(),
+            P::EMBED_LINKS => "Vkládat odkazy".to_owned(),
+            P::ATTACH_FILES => "Přikládat soubory".to_owned(),
+            other => other.get_permission_names().join(", "),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Resolves on SIGINT (Ctrl+C) or SIGTERM (service manager stop).
@@ -126,5 +199,21 @@ async fn wait_for_shutdown_signal() {
             std::future::pending::<()>().await;
         },
         _ = sigterm.recv() => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn permission_names_are_czech_with_english_fallback() {
+        let permissions = serenity::Permissions::MANAGE_ROLES
+            | serenity::Permissions::ATTACH_FILES
+            | serenity::Permissions::KICK_MEMBERS;
+        assert_eq!(
+            permission_names(permissions),
+            "Kick Members, Přikládat soubory, Spravovat role"
+        );
     }
 }
