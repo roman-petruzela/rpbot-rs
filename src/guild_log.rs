@@ -9,11 +9,9 @@ use poise::serenity_prelude as serenity;
 use serenity::{ChannelId, CreateAllowedMentions, CreateMessage, GuildId, Http};
 use sqlx::SqlitePool;
 
-use crate::bot::{Context, discord_error_code};
+use crate::bot::{Context, UNKNOWN_CHANNEL, discord_error_code};
 use crate::db::settings;
 
-/// Discord's JSON error code for a deleted or unknown channel.
-const UNKNOWN_CHANNEL: isize = 10003;
 /// Discord's message length limit in characters.
 const MAX_MESSAGE_CHARS: usize = 2000;
 

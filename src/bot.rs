@@ -44,6 +44,11 @@ pub async fn shut_down(ctx: Context<'_>, restart: bool) {
     ctx.framework().shard_manager().shutdown_all().await;
 }
 
+/// Discord's JSON error code for a deleted or unknown channel.
+pub const UNKNOWN_CHANNEL: isize = 10003;
+/// Discord's JSON error code for a deleted or unknown role.
+pub const UNKNOWN_ROLE: isize = 10011;
+
 /// Discord's JSON error code of a failed API request (e.g. 10003 Unknown Channel).
 pub fn discord_error_code(err: &serenity::Error) -> Option<isize> {
     match err {
@@ -113,8 +118,10 @@ pub async fn run(
         .build();
 
     // Only what is used: GUILD_MEMBERS (privileged, "Server Members Intent" in the Developer
-    // Portal) for the auto-role on join.
-    let intents = serenity::GatewayIntents::GUILDS | serenity::GatewayIntents::GUILD_MEMBERS;
+    // Portal) for the auto-role on join, GUILD_VOICE_STATES for temporary voice rooms.
+    let intents = serenity::GatewayIntents::GUILDS
+        | serenity::GatewayIntents::GUILD_MEMBERS
+        | serenity::GatewayIntents::GUILD_VOICE_STATES;
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
         .await

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM temp_voice_channels WHERE channel_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "facccc7adc40955d7dbaa248014674cbf0a2e23e87d5d5a0957e1a8cd1d63cb9"
+}

@@ -7,6 +7,7 @@ pub mod channels;
 pub mod eight_ball;
 pub mod quotes;
 pub mod settings;
+pub mod voice_rooms;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

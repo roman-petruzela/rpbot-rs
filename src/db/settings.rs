@@ -62,6 +62,20 @@ pub async fn clear_auto_role(executor: impl SqliteExecutor<'_>, guild_id: i64) -
     Ok(())
 }
 
+/// Turns temporary voice rooms off (the name template is kept).
+pub async fn clear_voice_trigger(
+    executor: impl SqliteExecutor<'_>,
+    guild_id: i64,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE guild_settings SET voice_trigger_channel_id = NULL WHERE guild_id = ?",
+        guild_id,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
 /// The guild's log channel, if one is set.
 pub async fn log_channel(
     executor: impl SqliteExecutor<'_>,
