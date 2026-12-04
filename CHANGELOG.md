@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.0] - 2026-12-04
+
+### Features
+
+- **bot:** Reply in czech to every framework error
+- **logging:** Add discord log channel and /log
+- **admin:** Add channel allowlist
+- **admin:** Add /embed and edit embed context menu
+- **admin:** Add /roleall
+- **admin:** Add /restart and /shutdown
+- **bot:** Notify log channels after an unclean exit
+
+### Refactor
+
+- **db:** Drop rules columns
+
+### Documentation
+
+- Describe the bot as general purpose
+- Document core and admin commands
+
+### Miscellaneous
+
+- License under polyform noncommercial 1.0.0
+
 ## [0.2.0] - 2026-12-04
 
 ### Features
