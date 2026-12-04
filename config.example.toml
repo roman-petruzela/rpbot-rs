@@ -19,3 +19,5 @@ keep_days = 14
 [database]
 # SQLite database file. The file and its directory are created on first start.
 path = "data/rpbot.db"
+# Directory for snapshots created by /backup.
+backup_dir = "data/backups"

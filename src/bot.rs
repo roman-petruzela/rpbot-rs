@@ -1,17 +1,21 @@
 //! Discord client: poise framework setup, shared state, error handling and shutdown.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context as _, Result, bail};
 use poise::serenity_prelude as serenity;
 use poise::{CreateReply, FrameworkError};
+use sqlx::SqlitePool;
 
 use crate::config::Config;
 
 /// State shared by all commands and event handlers.
 pub struct Data {
     pub started_at: Instant,
+    pub pool: SqlitePool,
+    pub backup_dir: PathBuf,
 }
 
 pub type Error = anyhow::Error;
@@ -21,9 +25,10 @@ pub type Context<'a> = poise::Context<'a, Data, Error>;
 static SETUP_FAILED: AtomicBool = AtomicBool::new(false);
 
 /// Connects to Discord and runs until a shutdown signal arrives or the gateway fails.
-pub async fn run(config: &Config, token: String) -> Result<()> {
+pub async fn run(config: &Config, token: String, pool: SqlitePool) -> Result<()> {
     let dev_guild = config.discord.dev_guild_id.map(serenity::GuildId::new);
     let started_at = Instant::now();
+    let backup_dir = config.database.backup_dir.clone();
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -41,7 +46,11 @@ pub async fn run(config: &Config, token: String) -> Result<()> {
                 }
                 .context("cannot register slash commands")?;
                 tracing::info!(count = commands.len(), ?dev_guild, "slash commands registered");
-                Ok(Data { started_at })
+                Ok(Data {
+                    started_at,
+                    pool,
+                    backup_dir,
+                })
             })
         })
         .build();
