@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT log_channel_id, auto_role_id, voice_trigger_channel_id, voice_name_template\n         FROM guild_settings WHERE guild_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "log_channel_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "log_channel_id"
+          }
+        }
+      },
+      {
+        "name": "auto_role_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "auto_role_id"
+          }
+        }
+      },
+      {
+        "name": "voice_trigger_channel_id",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "voice_trigger_channel_id"
+          }
+        }
+      },
+      {
+        "name": "voice_name_template",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "voice_name_template"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "8152d25eff8e7ef1fcc91de7b50fbf348566d6f024eac24c9025836642084919"
+}

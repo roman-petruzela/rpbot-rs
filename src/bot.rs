@@ -44,6 +44,16 @@ pub async fn shut_down(ctx: Context<'_>, restart: bool) {
     ctx.framework().shard_manager().shutdown_all().await;
 }
 
+/// Discord's JSON error code of a failed API request (e.g. 10003 Unknown Channel).
+pub fn discord_error_code(err: &serenity::Error) -> Option<isize> {
+    match err {
+        serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(response)) => {
+            Some(response.error.code)
+        }
+        _ => None,
+    }
+}
+
 /// Connects to Discord and runs until a shutdown signal arrives or the gateway fails.
 /// `unclean_exit`: crash logs of a previous run that did not shut down cleanly, announced
 /// in the log channels after connecting.
@@ -61,6 +71,7 @@ pub async fn run(
         .options(poise::FrameworkOptions {
             commands: crate::commands::all(),
             on_error: |error| Box::pin(on_error(error)),
+            event_handler: |framework, event| Box::pin(crate::events::handle(framework, event)),
             command_check: Some(|ctx| Box::pin(channel_allowed(ctx))),
             pre_command: |ctx| {
                 Box::pin(async move {
@@ -101,8 +112,9 @@ pub async fn run(
         })
         .build();
 
-    // Slash commands need no privileged intents; later phases add only what they use.
-    let intents = serenity::GatewayIntents::GUILDS;
+    // Only what is used: GUILD_MEMBERS (privileged, "Server Members Intent" in the Developer
+    // Portal) for the auto-role on join.
+    let intents = serenity::GatewayIntents::GUILDS | serenity::GatewayIntents::GUILD_MEMBERS;
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
         .await

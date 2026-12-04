@@ -9,7 +9,7 @@ use poise::serenity_prelude as serenity;
 use serenity::{ChannelId, CreateAllowedMentions, CreateMessage, GuildId, Http};
 use sqlx::SqlitePool;
 
-use crate::bot::Context;
+use crate::bot::{Context, discord_error_code};
 use crate::db::settings;
 
 /// Discord's JSON error code for a deleted or unknown channel.
@@ -25,8 +25,16 @@ pub fn send(ctx: Context<'_>, text: String) {
     let Some(guild_id) = ctx.guild_id() else {
         return;
     };
-    let http = ctx.serenity_context().http.clone();
-    let pool = ctx.data().pool.clone();
+    send_to(
+        ctx.serenity_context().http.clone(),
+        ctx.data().pool.clone(),
+        guild_id,
+        text,
+    );
+}
+
+/// Like [`send`], for code without a command context (gateway events).
+pub fn send_to(http: Arc<Http>, pool: SqlitePool, guild_id: GuildId, text: String) {
     tokio::spawn(async move { post(&http, &pool, guild_id, &text).await });
 }
 
@@ -80,20 +88,12 @@ async fn deliver(http: &Http, pool: &SqlitePool, guild_id: GuildId, channel: i64
         return;
     };
     tracing::warn!(%guild_id, channel, "cannot send to log channel: {err}");
-    if is_unknown_channel(&err) {
+    if discord_error_code(&err) == Some(UNKNOWN_CHANNEL) {
         match settings::clear_log_channel(pool, guild_id.get() as i64, channel).await {
             Ok(()) => tracing::info!(%guild_id, channel, "log channel no longer exists, unset"),
             Err(err) => tracing::warn!(%guild_id, "cannot unset log channel: {err}"),
         }
     }
-}
-
-fn is_unknown_channel(err: &serenity::Error) -> bool {
-    matches!(
-        err,
-        serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(response))
-            if response.error.code == UNKNOWN_CHANNEL
-    )
 }
 
 /// Cuts `text` to at most `max` characters, marking the cut with `…`.
