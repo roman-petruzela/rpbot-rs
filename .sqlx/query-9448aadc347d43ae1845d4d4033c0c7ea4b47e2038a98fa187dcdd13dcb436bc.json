@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM allowed_channels WHERE guild_id = ? AND channel_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9448aadc347d43ae1845d4d4033c0c7ea4b47e2038a98fa187dcdd13dcb436bc"
+}

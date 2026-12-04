@@ -77,6 +77,19 @@ pub async fn backup(pool: &SqlitePool, dir: &Path) -> Result<(PathBuf, u64)> {
     Ok((path, size))
 }
 
+/// In-memory database with the real schema for repository tests.
+/// One connection only: every in-memory connection has its own database.
+#[cfg(test)]
+pub async fn test_pool() -> SqlitePool {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    sqlx::migrate!().run(&pool).await.unwrap();
+    pool
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
