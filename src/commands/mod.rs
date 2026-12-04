@@ -31,6 +31,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         fun::mince(),
         fun::random(),
         fun::eight_ball(),
+        fun::quote(),
         voice::voicerooms(),
         voice::voice(),
     ]

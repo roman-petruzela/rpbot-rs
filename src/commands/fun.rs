@@ -1,7 +1,7 @@
-//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`.
+//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`.
 
 use poise::CreateReply;
-use poise::serenity_prelude as serenity;
+use poise::serenity_prelude::{self as serenity, Mentionable};
 
 use crate::bot::{Context, Error};
 use crate::db;
@@ -55,6 +55,69 @@ pub async fn eight_ball(
     say_quietly(ctx, format!("Otázka: {otázka}\n8ball: **{answer}**")).await
 }
 
+/// Hlášky serveru.
+#[poise::command(
+    slash_command,
+    guild_only,
+    subcommands("quote_add", "quote_random"),
+    subcommand_required
+)]
+pub async fn quote(_ctx: Context<'_>) -> Result<(), Error> {
+    Ok(())
+}
+
+/// Uloží hlášku.
+#[poise::command(slash_command, rename = "add")]
+async fn quote_add(
+    ctx: Context<'_>,
+    #[description = "Hláška"]
+    #[max_length = 500]
+    hláška: String,
+    #[description = "Kdo to řekl (výchozí: ty)"]
+    #[max_length = 100]
+    autor: Option<String>,
+) -> Result<(), Error> {
+    let text = hláška.trim().trim_matches('"').trim();
+    if text.is_empty() {
+        return super::reply(ctx, "Nejdřív napiš samotnou hlášku.").await;
+    }
+    let author = match autor.as_deref().map(str::trim) {
+        Some(author) if !author.is_empty() => author.to_owned(),
+        _ => ctx.author().mention().to_string(),
+    };
+    let added = db::quotes::add(
+        &ctx.data().pool,
+        super::guild_key(ctx)?,
+        text,
+        &author,
+        Some(ctx.author().id.get() as i64),
+    )
+    .await?;
+    if !added {
+        return super::reply(ctx, "Tahle hláška už je uložená.").await;
+    }
+    ctx.say("Hláška uložena.").await?;
+    Ok(())
+}
+
+/// Náhodná hláška.
+#[poise::command(slash_command, rename = "random")]
+async fn quote_random(ctx: Context<'_>) -> Result<(), Error> {
+    match db::quotes::random(&ctx.data().pool, super::guild_key(ctx)?).await? {
+        Some((text, author)) => say_quietly(ctx, format_quote(&text, &author)).await,
+        None => super::reply(ctx, "Zatím není uložená žádná hláška.").await,
+    }
+}
+
+/// `Legendy praví: "text" – author`; imported quotes may have no author.
+fn format_quote(text: &str, author: &str) -> String {
+    if author.is_empty() {
+        format!("Legendy praví: \"{text}\"")
+    } else {
+        format!("Legendy praví: \"{text}\" – {author}")
+    }
+}
+
 /// Public reply that never pings: it repeats text written by members.
 async fn say_quietly(ctx: Context<'_>, content: String) -> Result<(), Error> {
     ctx.send(
@@ -78,7 +141,7 @@ fn bounds(first: Option<i64>, second: Option<i64>) -> (i64, i64) {
 
 #[cfg(test)]
 mod tests {
-    use super::bounds;
+    use super::{bounds, format_quote};
 
     #[test]
     fn random_bounds() {
@@ -87,5 +150,11 @@ mod tests {
         assert_eq!(bounds(None, Some(-5)), (-5, 0));
         assert_eq!(bounds(Some(9), Some(3)), (3, 9));
         assert_eq!(bounds(Some(4), Some(4)), (4, 4));
+    }
+
+    #[test]
+    fn quote_format() {
+        assert_eq!(format_quote("q", "a"), "Legendy praví: \"q\" – a");
+        assert_eq!(format_quote("q", ""), "Legendy praví: \"q\"");
     }
 }
