@@ -1,0 +1,17 @@
+# rpbot configuration. Copy to config.toml and adjust.
+# The bot only reads this file; settings changed by commands are stored in the database.
+# Secrets (DISCORD_TOKEN, AI API keys) belong in .env or the service environment, not here.
+# Path can be overridden with the RPBOT_CONFIG environment variable.
+
+[discord]
+# Register slash commands only in this server (changes show up instantly).
+# Leave unset to register globally.
+# dev_guild_id = 123456789012345678
+
+[logging]
+# Filter directive, e.g. "info" or "debug,serenity=warn". RUST_LOG overrides it.
+level = "info"
+# Directory for daily log files (rpbot.YYYY-MM-DD.log) and crash logs.
+dir = "logs"
+# Number of daily log files to keep.
+keep_days = 14

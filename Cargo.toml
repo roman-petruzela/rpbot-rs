@@ -9,7 +9,11 @@ repository = "https://github.com/roman-petruzela/rpbot-rs"
 publish = false
 
 [dependencies]
+anyhow = "1.0.105"
+dotenvy = "0.15.7"
 mimalloc = "0.1.52"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 
 [profile.release]
 opt-level = 3
