@@ -86,8 +86,7 @@ Run once, with the bot stopped, for the server the old bot was used in:
 ```
 
 It reads `config.json` (log channel, auto-role, voice trigger, voice room name, channel allowlist),
-`content.json` (rules text, invite URL, embed colour), `sources/text/quotes.txt` (`text - author` per line)
-and `sources/text/8ball.txt`. Missing files are skipped; invalid values abort the import without writing
+`sources/text/quotes.txt` (`text - author` per line) and `sources/text/8ball.txt`. Missing files are skipped; invalid values abort the import without writing
 anything. Running it again adds nothing that is already there.
 
 ## Logs
