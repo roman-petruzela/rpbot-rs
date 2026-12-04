@@ -4,20 +4,20 @@ Každá fáze = vlastní větev `feat/NN-…` → PR → release. Odškrtávej `
 Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, music).
  
 ## Fáze 0 – Kostra projektu → v0.1.0
-- [ ] `cargo new`, struktura modulů, `.gitignore`, `LICENSE` (MIT), README kostra
-- [ ] `config.example.toml` + načítání configu (serde/toml), `.env` (dotenvy)
-- [ ] Logování: konzole + rotující soubory, úroveň z configu / `RUST_LOG`
-- [ ] Panic hook → `logs/crash-<timestamp>.log`
-- [ ] Graceful shutdown (SIGTERM/SIGINT)
-- [ ] mimalloc, release profil v `Cargo.toml`
-- [ ] serenity + poise, připojení bota, registrace slash commands
-- [ ] `/ping`, `/status` (verze, uptime, paměť, latence)
-- [ ] CI: `.github/workflows/ci.yml` (fmt, clippy, test) na PR a push do main
-- [ ] Release: `.github/workflows/release.yml` – na tag `v*` build pro
+- [x] `cargo new`, struktura modulů, `.gitignore`, `LICENSE` (MIT), README kostra
+- [x] `config.example.toml` + načítání configu (serde/toml), `.env` (dotenvy)
+- [x] Logování: konzole + rotující soubory, úroveň z configu / `RUST_LOG`
+- [x] Panic hook → `logs/crash-<timestamp>.log`
+- [x] Graceful shutdown (SIGTERM/SIGINT)
+- [x] mimalloc, release profil v `Cargo.toml`
+- [x] serenity + poise, připojení bota, registrace slash commands
+- [x] `/ping`, `/status` (verze, uptime, paměť, latence)
+- [x] CI: `.github/workflows/ci.yml` (fmt, clippy, test) na PR a push do main
+- [x] Release: `.github/workflows/release.yml` – na tag `v*` build pro
       `aarch64-unknown-linux-musl` (ARM runner + Alpine kontejner) a `x86_64-unknown-linux-gnu`,
       GitHub Release s changelogem a binárkami
-- [ ] `cliff.toml` (git-cliff, conventional commits)
-- [ ] `docs/ARCHITECTURE.md` první verze
+- [x] `cliff.toml` (git-cliff, conventional commits)
+- [x] `docs/ARCHITECTURE.md` první verze
  
 ## Fáze 1 – Databáze → v0.2.0
 - [ ] sqlx + SQLite, WAL, migrace při startu, `.sqlx/` offline data
