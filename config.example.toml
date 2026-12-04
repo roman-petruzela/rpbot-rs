@@ -21,3 +21,48 @@ keep_days = 14
 path = "data/rpbot.db"
 # Directory for snapshots created by /backup.
 backup_dir = "data/backups"
+
+[ai]
+# Without any [ai.providers.*] section AI is off and the bot does not need the
+# Message Content intent. With providers, enable "Message Content Intent" in the Developer Portal.
+# Provider used until the bot owner switches it with /aiconfig provider.
+default_provider = "gemini"
+system_prompt = "You are a friendly Discord bot. Keep responses concise and useful."
+# Earlier channel messages sent as context: not older than history_hours, at most history_messages (1-100).
+history_hours = 12
+history_messages = 50
+# Probability (0-1) of an unprompted reply in auto-reply channels (/aiconfig channel add ... auto).
+auto_reply_chance = 0.2
+# Minimum seconds between two AI replies in one channel.
+min_interval_secs = 6
+# Limit for a whole answer, retries and fallback models included.
+timeout_secs = 35
+# Retries of one model after a temporary error (rate limit, server error).
+max_retries = 2
+
+# One section per provider; the name after "providers." is what /aiconfig provider shows.
+# kind: gemini | anthropic | openai (OpenAI chat completions, also OpenRouter, Ollama, llama.cpp).
+# API keys are read from the environment variable named in api_key_env (put them into .env).
+# [ai.providers.gemini]
+# kind = "gemini"
+# model = "gemini-3.1-flash-lite-preview"
+# fallback_models = ["gemini-2.5-flash"]
+# api_key_env = "GEMINI_API_KEY"
+# temperature = 0.7
+# max_output_tokens = 500
+
+# [ai.providers.claude]
+# kind = "anthropic"
+# model = "claude-haiku-5-5"
+# api_key_env = "ANTHROPIC_API_KEY"
+# max_output_tokens = 500
+
+# [ai.providers.openai]
+# kind = "openai"
+# model = "gpt-5-mini"
+# api_key_env = "OPENAI_API_KEY"
+
+# [ai.providers.ollama]
+# kind = "openai"
+# model = "llama3.2"
+# base_url = "http://localhost:11434/v1"
