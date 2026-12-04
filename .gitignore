@@ -9,3 +9,6 @@ config.toml
 *.db
 *.db-shm
 *.db-wal
+
+# Release packaging output
+/dist
