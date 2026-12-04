@@ -134,11 +134,12 @@ async fn create_room(
         PermissionOverwriteType::Member(bot_id),
         Permissions::VIEW_CHANNEL | Permissions::CONNECT | Permissions::MOVE_MEMBERS,
     );
-    // Lets the owner rename the room or set a user limit, like in the Python bot.
+    // Lets the owner rename the room or set a user limit, like in the Python bot, and come
+    // back into it after `/voice lock`.
     allow(
         &mut overwrites,
         PermissionOverwriteType::Member(owner.user.id),
-        Permissions::MANAGE_CHANNELS,
+        Permissions::VIEW_CHANNEL | Permissions::CONNECT | Permissions::MANAGE_CHANNELS,
     );
     let name = room_name(template, owner.display_name());
     let mut builder = CreateChannel::new(name)
