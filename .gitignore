@@ -1,0 +1,11 @@
+/target
+
+# Secrets and local configuration
+.env
+config.toml
+
+# Runtime data
+/logs
+*.db
+*.db-shm
+*.db-wal
