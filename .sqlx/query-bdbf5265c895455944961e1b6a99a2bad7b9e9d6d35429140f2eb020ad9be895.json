@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO guild_settings (guild_id, ai_enabled) VALUES (?, ?)\n         ON CONFLICT (guild_id) DO UPDATE SET ai_enabled = excluded.ai_enabled",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "bdbf5265c895455944961e1b6a99a2bad7b9e9d6d35429140f2eb020ad9be895"
+}

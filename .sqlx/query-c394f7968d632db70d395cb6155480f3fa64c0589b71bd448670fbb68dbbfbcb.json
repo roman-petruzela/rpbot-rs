@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT ai_provider FROM bot_settings WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "ai_provider",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bot_settings",
+            "name": "ai_provider"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c394f7968d632db70d395cb6155480f3fa64c0589b71bd448670fbb68dbbfbcb"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT channel_id, auto_reply AS \"auto_reply: bool\"\n           FROM ai_channels WHERE guild_id = ? ORDER BY channel_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "channel_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "ai_channels",
+            "name": "channel_id"
+          }
+        }
+      },
+      {
+        "name": "auto_reply: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "ai_channels",
+            "name": "auto_reply"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a35e4667e95c857bbba7f8514453e31a56dba607dbaf8985adc0e6823db4528d"
+}

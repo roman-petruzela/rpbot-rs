@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO bot_settings (id, ai_provider) VALUES (1, ?)\n         ON CONFLICT (id) DO UPDATE SET ai_provider = excluded.ai_provider",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7bf808072d05e5060db8c983ef9ef041cc6d4c9f853bd53f0434dbb51f4ee2a5"
+}

@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow};
 use serde::de::DeserializeOwned;
+use sqlx::SqlitePool;
 
 use crate::config::{AiConfig, ProviderKind};
 
@@ -121,6 +122,28 @@ impl Ai {
             providers,
             last_reply: Mutex::default(),
         }))
+    }
+
+    /// Names of the configured providers, sorted.
+    pub fn provider_names(&self) -> impl Iterator<Item = &str> {
+        self.providers.keys().map(String::as_str)
+    }
+
+    /// Main model of a provider.
+    pub fn model(&self, provider: &str) -> Option<&str> {
+        self.providers
+            .get(provider)
+            .and_then(|provider| provider.models.first())
+            .map(String::as_str)
+    }
+
+    /// The provider chosen by the bot owner (stored in the database), or the default one when
+    /// none was chosen or it is no longer in the config.
+    pub async fn active_provider(&self, pool: &SqlitePool) -> Result<String> {
+        let stored = crate::db::ai::provider(pool).await?;
+        Ok(stored
+            .filter(|name| self.providers.contains_key(name))
+            .unwrap_or_else(|| self.config.default_provider.clone()))
     }
 
     /// Answers `prompt` with provider `name`; returns the answer and the model that wrote it.
