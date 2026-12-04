@@ -12,16 +12,23 @@ All server-specific settings are stored per server, so one instance can serve se
 Currently implemented:
 
 - Slash commands `/ping` and `/status` (version, uptime, memory, latency, server count)
+- Server administration: per-server log channel, channel allowlist for commands, embed messages
+  (rules, announcements) editable in place, giving a role to every member
+- Czech, ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
-- Console logging plus daily rotated log files, crash logs on panic
-- Graceful shutdown on SIGTERM / SIGINT
+- Console logging plus daily rotated log files, crash logs on panic, a warning in the log channels
+  after an unexpected exit
+- Graceful shutdown on SIGTERM / SIGINT, `/restart` and `/shutdown` for the bot owner
 
 ## Requirements
 
 - A Discord application with a bot user ([Developer Portal](https://discord.com/developers/applications)).
-  No privileged intents are needed yet.
-- Invite the bot with the `bot` and `applications.commands` scopes.
+  Only `/roleall` needs a privileged intent: enable **Server Members Intent** (Bot → Privileged Gateway
+  Intents) to use it.
+- Invite the bot with the `bot` and `applications.commands` scopes and the permissions View Channels,
+  Send Messages, Embed Links, Attach Files and Manage Roles (for `/roleall`; the bot's role must be above
+  the roles it gives out).
 - To build from source: Rust (stable, 1.94+).
 
 ## Installation
@@ -67,6 +74,24 @@ cargo build --release
 | `/ping` | Gateway and API latency |
 | `/status` | Version, uptime, memory usage, latency, number of servers |
 | `/backup` | Bot owner only. Writes a database snapshot to `database.backup_dir` and replies with its name and size. The file is never sent to Discord (it holds data of every server). |
+| `/log [channel]` | Sets the server's log channel (default: the current one). It receives command usage, command errors, permission denials, admin actions and start-up/crash notices. |
+| `/channel add\|remove\|list` | Channel allowlist. When the list is not empty, commands other than admin ones only work in the listed channels. |
+| `/embed [channel] [image]` | Opens a form (title, text, colour `#RRGGBB`) and posts an embed message, e.g. server rules. The image is uploaded with the message. |
+| *Upravit embed* | Message context menu (right click → Apps). Edits an embed posted by the bot, keeping its image. |
+| `/roleall <role>` | Gives a role to every member except bots. Needs Server Members Intent and Manage Roles. |
+| `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
+
+All commands except `/ping` and `/status` require the Administrator permission (Discord hides them from
+other members); `/backup`, `/restart` and `/shutdown` additionally only work for the bot owner.
+Replies to admin commands are only visible to the person who used them.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Stopped on purpose (SIGTERM / SIGINT, `/shutdown`) – do not restart |
+| 75 | `/restart` – start again |
+| 1 | Fatal error (e.g. invalid token, lost gateway) – start again |
 
 ## Database
 
@@ -93,6 +118,8 @@ anything. Running it again adds nothing that is already there.
 
 - `logs/rpbot.YYYY-MM-DD.log` – daily rotated, the last `logging.keep_days` files are kept.
 - `logs/crash-<timestamp>.log` – written on every panic with message, location and backtrace.
+- `logs/rpbot.running` – exists while the bot runs. If it is still there on start, the previous run ended
+  unexpectedly (crash, kill, power loss) and the bot says so in every log channel (crash log names only).
 
 ## Development
 

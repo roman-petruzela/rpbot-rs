@@ -37,13 +37,16 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
       `config.json` (log kanál, auto-role, voice trigger, šablona, allowlist)
  
 ## Fáze 2 – Core + admin → v0.3.0
-- [ ] Kontrola oprávnění (admin), globální error handler s ephemeral odpověďmi
-- [ ] Discord log kanál (`/log`) + logování událostí a chyb tam
-- [ ] Allowlist kanálů (`/channel add|remove|list`)
-- [ ] `/pravidla` (obsah z DB, obrázek z `assets/`)
-- [ ] `/roleall`
-- [ ] `/restart`, `/shutdown` (restart = ukončení s kódem, restart zajistí service manager)
-- [ ] Upozornění do log kanálu po startu po pádu
+- [x] Zobecnění (bot není jen pro jeden server), licence PolyForm Noncommercial 1.0.0
+- [x] Kontrola oprávnění (admin: `default_member_permissions` + `required_permissions`), globální
+      error handler s českými ephemeral odpověďmi pro všechny `FrameworkError`
+- [x] Discord log kanál per server (`/log`) + použití příkazů, chyby, admin akce; smazaný kanál se zapomene
+- [x] Allowlist kanálů (`/channel add|remove|list`), admin příkazy a DM výjimkou
+- [x] ~~`/pravidla`~~ → obecný `/embed` (modal, obrázek jako příloha) + kontextové menu „Upravit embed“;
+      migrace 0002 smazala `rules_text`/`invite_url`/`embed_color`, import už nečte `content.json`
+- [x] `/roleall` (HTTP stránkování členů, potřebuje Server Members Intent v portálu)
+- [x] `/restart`, `/shutdown` – jen owner; exit kód 75 = restart, 0 = stop
+- [x] Upozornění do log kanálu po startu po neočekávaném ukončení (značka `logs/rpbot.running`)
  
 ## Fáze 3 – Auto-role + voice → v0.4.0
 - [ ] Auto-role pro nové členy (`/autorole`)
@@ -74,6 +77,8 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 ## Fáze 7 – Deploy → v0.8.0
 - [ ] Service soubory pro OpenRC i systemd (vlastní uživatel `rpbot`, automatický restart, data v
       `/var/lib/rpbot`, logy v `/var/log/rpbot`)
+- [ ] Exit kódy: 0 = nerestartovat, 75 (`/restart`) a 1 = restartovat. systemd `Restart=on-failure`;
+      ověřit chování OpenRC `supervise-daemon` (restartuje možná i po 0 → `/shutdown` by nefungoval)
 - [ ] `scripts/deploy.sh` (z PC přes ssh) a `scripts/update.sh` (na telefonu stáhne poslední release)
 - [ ] Návod v README: instalace na postmarketOS (`apk add yt-dlp ffmpeg opus`, vypnutí suspendu)
  
