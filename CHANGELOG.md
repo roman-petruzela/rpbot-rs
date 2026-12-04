@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.6.0] - 2026-12-04
+
+### Features
+
+- **ai:** Add gemini, anthropic and openai providers with /ai
+- **ai:** Add /aiconfig with per-server switch, channels and provider
+- **ai:** Reply to mentions, replies and auto-reply channels
+
+### Documentation
+
+- Document ai
+
 ## [0.5.0] - 2026-12-04
 
 ### Features
