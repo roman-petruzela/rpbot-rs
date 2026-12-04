@@ -2,7 +2,7 @@
 name = "rpbot"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.94"
 description = "Discord bot for RP servers (Rust rewrite of rpbot)"
 license = "MIT"
 repository = "https://github.com/roman-petruzela/rpbot-rs"
@@ -15,6 +15,7 @@ dotenvy = "0.15.7"
 mimalloc = "0.1.52"
 poise = "0.7.1"
 serde = { version = "1.0.229", features = ["derive"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "macros", "migrate", "chrono"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tracing = "0.1.44"
