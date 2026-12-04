@@ -41,7 +41,7 @@ jobs:
       - name: Build in Alpine
         run: |
           docker run --rm -v "$PWD:/src" -w /src -e TARGET -e GITHUB_REF_NAME -e SQLX_OFFLINE alpine:3.22 sh -euc '
-            apk add --no-cache bash build-base curl
+            apk add --no-cache bash build-base cmake curl
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
             . "$HOME/.cargo/env"
             cargo build --release --locked --target "$TARGET"

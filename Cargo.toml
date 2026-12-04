@@ -13,12 +13,15 @@ anyhow = "1.0.105"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 dotenvy = "0.15.7"
 mimalloc = "0.1.52"
+opus2 = { version = "0.4", features = ["bundled"] }
 poise = "0.7.1"
 rand = { version = "0.10.4", default-features = false, features = ["thread_rng"] }
 reqwest = { version = "0.12.28", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+songbird = { version = "0.6", default-features = false, features = ["driver", "gateway", "rustls", "serenity", "tungstenite"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "macros", "migrate", "chrono"] }
+symphonia = { version = "0.5", default-features = false, features = ["mkv", "ogg", "vorbis", "aac", "isomp4", "mp3"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tracing = "0.1.44"

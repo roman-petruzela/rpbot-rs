@@ -37,7 +37,7 @@ Currently implemented:
   must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms).
 - Only with AI configured: enable **Message Content Intent** as well (also needed to read the channel
   history), and give the bot Read Message History.
-- To build from source: Rust (stable, 1.94+).
+- To build from source: Rust (stable, 1.94+), a C compiler and `cmake` (libopus is built from source).
 
 ## Installation
 
