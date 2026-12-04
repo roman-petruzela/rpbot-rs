@@ -52,7 +52,7 @@ which is not crash-safe and cannot hold per-guild data.
   pool or inside a transaction. Functions are added together with the command that uses them.
 - **Backup**: `VACUUM INTO` writes a consistent snapshot while the bot keeps running.
 - **Legacy import** (`rpbot import-legacy --guild <ID> --from <DIR>`): reads the Python bot's files,
-  converts them (empty strings become unset, `#RRGGBB` becomes an integer, `{member.display_name}` becomes
+  converts them (empty strings become unset, `{member.display_name}` becomes
   `{name}`) and writes everything in one transaction. Inserts ignore existing rows (unique keys) and
   settings only fill in given values, so running it twice is harmless.
 

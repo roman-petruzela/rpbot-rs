@@ -1,7 +1,7 @@
 //! One-time import of data from the Python bot:
 //! `rpbot import-legacy --guild <ID> --from <DIR>`.
 //!
-//! Reads `config.json`, `content.json`, `sources/text/quotes.txt` and `sources/text/8ball.txt`
+//! Reads `config.json`, `sources/text/quotes.txt` and `sources/text/8ball.txt`
 //! from the old bot's directory and writes them in a single transaction. Running it again
 //! adds nothing new, so a failed or repeated import is harmless.
 
@@ -86,9 +86,6 @@ async fn load(dir: &Path) -> Result<LegacyData> {
     if let Some(json) = read_optional(&dir.join("config.json")).await? {
         parse_config(&json, &mut data).context("invalid config.json")?;
     }
-    if let Some(json) = read_optional(&dir.join("content.json")).await? {
-        parse_content(&json, &mut data.settings).context("invalid content.json")?;
-    }
     let text_dir = dir.join("sources/text");
     if let Some(text) = read_optional(&text_dir.join("quotes.txt")).await? {
         data.quotes = parse_quotes(&text);
@@ -147,17 +144,6 @@ fn parse_config(json: &str, data: &mut LegacyData) -> Result<()> {
     Ok(())
 }
 
-fn parse_content(json: &str, settings: &mut GuildSettings) -> Result<()> {
-    let content: Value = serde_json::from_str(json)?;
-    settings.rules_text = optional_text(&content["rules_text"]);
-    settings.invite_url = optional_text(&content["invite_url"]);
-    settings.embed_color = optional_text(&content["embed_color"])
-        .map(|color| parse_color(&color))
-        .transpose()
-        .context("embed_color")?;
-    Ok(())
-}
-
 /// `text - author` per line; a line without ` - ` is a quote with an unknown author.
 fn parse_quotes(text: &str) -> Vec<(String, String)> {
     lines(text)
@@ -207,19 +193,8 @@ fn parse_id(text: &str) -> Result<i64> {
         .with_context(|| format!("invalid Discord ID `{text}`"))
 }
 
-/// `#RRGGBB` → `0xRRGGBB`.
-fn parse_color(text: &str) -> Result<i64> {
-    let hex = text.strip_prefix('#').unwrap_or(text);
-    if hex.len() != 6 {
-        bail!("expected #RRGGBB, got `{text}`");
-    }
-    i64::from_str_radix(hex, 16).with_context(|| format!("expected #RRGGBB, got `{text}`"))
-}
-
 #[cfg(test)]
 mod tests {
-    use sqlx::sqlite::SqlitePoolOptions;
-
     use super::*;
 
     fn args(list: &[&str]) -> Result<Option<ImportArgs>> {
@@ -270,21 +245,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_content() {
-        let mut settings = GuildSettings::default();
-        parse_content(
-            r##"{"rules_text": "", "invite_url": " ", "embed_color": "#474851"}"##,
-            &mut settings,
-        )
-        .unwrap();
-        assert_eq!(settings.rules_text, None);
-        assert_eq!(settings.invite_url, None);
-        assert_eq!(settings.embed_color, Some(0x474851));
-        assert!(parse_content(r##"{"embed_color": "#12"}"##, &mut settings).is_err());
-        assert!(parse_content(r##"{"embed_color": "#gggggg"}"##, &mut settings).is_err());
-    }
-
-    #[test]
     fn quotes_and_answers() {
         assert_eq!(
             parse_quotes("Ahoj - Pepa\r\n\r\n  bez autora \r\na - b - c\n"),
@@ -303,12 +263,7 @@ mod tests {
     #[tokio::test]
     async fn apply_is_idempotent_and_keeps_existing_settings() {
         // One connection: every connection to `sqlite::memory:` is a separate database.
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        sqlx::migrate!().run(&pool).await.unwrap();
+        let pool = db::test_pool().await;
         let mut data = LegacyData {
             settings: GuildSettings {
                 log_channel_id: Some(5),
