@@ -9,14 +9,15 @@ serenity and handles slash commands via poise. Target platform: low-power Linux 
 
 | Module | Responsibility |
 |---|---|
-| `main.rs` | Startup order, owns the log flush guard, maps fatal errors to a non-zero exit code |
+| `main.rs` | Startup order, owns the log flush guard, maps the result to an exit code (0 stop, 75 restart, 1 fatal) |
 | `config.rs` | `config.toml` structs (serde, unknown keys rejected), path resolution, `DISCORD_TOKEN` validation |
 | `logging.rs` | tracing subscriber: console + daily rotated files, filter from `RUST_LOG` or config |
-| `panic.rs` | Panic hook writing `crash-<timestamp>.log` synchronously |
-| `bot.rs` | poise framework, shared `Data`, command registration, global error handler, signal handling |
+| `panic.rs` | Panic hook writing `crash-<timestamp>.log` synchronously; run marker detecting unclean exits |
+| `bot.rs` | poise framework, shared `Data`, command registration, global error handler, channel allowlist check, signal handling and shutdown |
+| `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
 | `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `quotes`, `eight_ball`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`) |
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `embed`: `/embed`, *Upravit embed*) |
 
 Planned (see `PLAN.md`): `ai/` (`AiProvider` trait with Gemini, Anthropic, OpenAI-compatible), `music/` (songbird + yt-dlp).
 
@@ -40,7 +41,8 @@ which is not crash-safe and cannot hold per-guild data.
 - **Migrations** live in `migrations/`, are embedded into the binary by `sqlx::migrate!()` and applied on
   every start before the bot connects. sqlx records each applied migration with a checksum in
   `_sqlx_migrations`, so every migration runs exactly once and a released migration must never be edited.
-  Later phases add their own migrations (AI settings in phase 5, music queue in phase 6).
+  `0002` dropped the rules columns once rules became ordinary `/embed` messages. Later phases add their
+  own migrations (AI settings in phase 5, music queue in phase 6).
 - **Pool**: up to 4 connections, created in `main`, shared through `Data`, closed after the bot
   disconnects (waits for running queries and checkpoints the WAL).
 - **Pragmas**: WAL journal (readers never block the writer, crash-safe), `synchronous=NORMAL`
@@ -65,15 +67,43 @@ which is not crash-safe and cannot hold per-guild data.
    exits without connecting to Discord (no token needed).
 5. Build the poise framework and connect to the gateway with minimal intents (`GUILDS` for now;
    later phases add only what they need).
-6. On the first `Ready` event poise runs `setup`: registers slash commands (in `dev_guild_id`
+6. Before connecting, `main` checks and recreates the run marker `logs/rpbot.running`
+   (see *Shutdown and failures*).
+7. On the first `Ready` event poise runs `setup`: registers slash commands (in `dev_guild_id`
    or globally) and creates `Data`. If registration fails, the bot shuts down with an error –
-   otherwise poise would silently ignore every event.
+   otherwise poise would silently ignore every event. It then announces "online" (plus an
+   unclean-exit warning if needed) in every guild's log channel.
 
 ## Command flow
 
-Discord interaction → serenity gateway event → poise finds the command → command function gets
-`Context` (with `Data`) → replies. Commands return `Result`; errors go to the single `on_error`
-handler in `bot.rs`, which logs them and sends the user an ephemeral message.
+Discord interaction → serenity gateway event → poise finds the command → built-in checks
+(`guild_only`, `owners_only`, required user/bot permissions) → `command_check` (channel allowlist) →
+`pre_command` (usage line to the log channel) → command function gets `Context` (with `Data`) → replies.
+
+- **Permissions**: admin commands set `default_member_permissions = "ADMINISTRATOR"` (Discord hides them
+  from other members and enforces it) *and* `required_permissions = "ADMINISTRATOR"` (checked again by
+  poise from the interaction data, no cache needed), so a mistaken override in the server's Integrations
+  settings cannot open them to everyone. Commands affecting the whole bot (`/backup`, `/restart`,
+  `/shutdown`) are `owners_only`, because one instance may serve several servers.
+- **Channel allowlist**: a global `command_check`. Commands with `category = "admin"` (also through a
+  parent command) and DMs are exempt; an empty list allows every channel. A refused command gets an
+  ephemeral reply listing the allowed channels – unlike the Python bot's silent ignore, which would show
+  "the application did not respond" for slash commands.
+- **Errors**: commands return `Result`; every `FrameworkError` goes to the single `on_error` in `bot.rs`.
+  The user always gets a short Czech ephemeral message, the log file gets the full error chain, and only
+  what the server's admins can act on (command errors, panics, permission denials) also goes to the
+  guild's log channel.
+
+## Discord log channel
+
+`guild_log::send` reads the guild's `log_channel_id` and posts in a spawned task, so commands never wait
+for it and a failure only produces a warning in the log file. `send_now` awaits delivery (used right before
+shutting down), `broadcast` posts to every guild's log channel (start-up notice). Mentions are rendered but
+never ping anyone, text is cut to Discord's 2000 characters. If Discord answers *Unknown Channel* (10003),
+the setting is cleared. Rate limits are handled by serenity's HTTP client.
+
+Tracing events are deliberately not forwarded: they do not belong to a guild, and with several servers a
+bot-wide error (gateway, database) would leak into every server's channel.
 
 ## Shutdown and failures
 
@@ -82,9 +112,16 @@ handler in `bot.rs`, which logs them and sends the user an ephemeral message.
   Later phases hook voice disconnect and state saving in here.
 - **Panic in a command**: `panic = "unwind"` plus poise's panic handling keeps the bot running;
   the panic hook still writes a crash log.
+- **`/shutdown`, `/restart`**: owner-only; reply, log (awaited), then the same `shutdown_all()` path as a
+  signal. `bot::run` returns `Shutdown::Stop` or `Shutdown::Restart`, `main` exits with 0 or 75
+  (`EX_TEMPFAIL`). The service manager restarts on non-zero codes (phase 7) – instead of the Python bot's
+  `os.execv`.
 - **Fatal error / process crash**: the process exits non-zero; the service manager restarts it.
-  Restart from a command is done the same way (exit, let the service manager start it again)
-  instead of the Python bot's `os.execv`.
+- **Unclean exit detection**: `logs/rpbot.running` is written on start and removed after a clean
+  shutdown (exit 0 or 75). If it exists on the next start, the previous run crashed, was killed
+  (OOM, SIGKILL) or lost power – cases that may leave no crash log at all. Crash logs newer than the marker
+  are listed by name in the start-up notice; their content is never sent, it may hold other servers' data.
+  A crash log alone is not enough: it is also written for panics poise catches while the bot keeps running.
 
 ## Build and release
 
@@ -107,4 +144,10 @@ handler in `bot.rs`, which logs them and sends the user an ephemeral message.
 | Free repository functions over `SqliteExecutor` | Work with the pool and in transactions, no struct boilerplate | Repository structs/traits (only needed for mocking, in-memory SQLite is used in tests instead) |
 | 8ball answers shared, the rest per guild | Same answer list on every server, settings and quotes belong to one server | Per-guild answers |
 | `/backup` keeps the file on disk | The database holds every server's data, uploading it to one server would leak the others | Send the file as an attachment |
+| Admin permission enforced by Discord and by poise | Hidden from members and cannot be opened by a mistaken override | Only `default_member_permissions` (allows delegation via Integrations) |
+| Log channel per guild, explicit `guild_log` calls | Each server's admins see only their server; no logging loops | tracing layer forwarding WARN/ERROR (no guild, would leak between servers) |
+| `/embed` + edit context menu instead of `/pravidla` | General purpose; the message itself stores the content, rules are edited in place | Rules text in the database (server-specific, Python bot) |
+| `/roleall` lists members over HTTP | No member cache, no member events; only the portal intent switch is needed | `GUILD_MEMBERS` gateway intent with a full member cache |
+| Restart by exit code 75 | Process starts clean, the service manager stays in control | `exec` self (Python bot), restart loop inside the process |
+| Run marker file for unclean exits | Detects kills and power loss, not only panics | Comparing crash log times with the start time |
 | Native ARM build in Alpine | Real musl toolchain, static binary, no cross-compilation setup | `cross`, `cargo-zigbuild` |
