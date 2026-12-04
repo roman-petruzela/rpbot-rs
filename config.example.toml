@@ -15,3 +15,7 @@ level = "info"
 dir = "logs"
 # Number of daily log files to keep.
 keep_days = 14
+
+[database]
+# SQLite database file. The file and its directory are created on first start.
+path = "data/rpbot.db"

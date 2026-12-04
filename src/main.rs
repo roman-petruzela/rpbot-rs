@@ -1,6 +1,7 @@
 mod bot;
 mod commands;
 mod config;
+mod db;
 mod logging;
 mod panic;
 
@@ -30,9 +31,13 @@ async fn main() -> Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "rpbot starting");
     tracing::debug!(?config, "configuration loaded");
 
+    let pool = db::connect(&config.database).await?;
     let result = bot::run(&config, token).await;
     if let Err(err) = &result {
         tracing::error!("fatal: {err:#}");
     }
+    // Waits for running queries and checkpoints the WAL into the database file.
+    pool.close().await;
+    tracing::info!("database closed");
     result
 }
