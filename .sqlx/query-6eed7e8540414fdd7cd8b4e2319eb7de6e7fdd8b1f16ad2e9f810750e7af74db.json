@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM music_sessions WHERE guild_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "6eed7e8540414fdd7cd8b4e2319eb7de6e7fdd8b1f16ad2e9f810750e7af74db"
+}

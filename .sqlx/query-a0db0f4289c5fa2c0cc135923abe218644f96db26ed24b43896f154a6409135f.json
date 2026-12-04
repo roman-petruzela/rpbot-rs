@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT voice_channel_id, text_channel_id FROM music_sessions WHERE guild_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "voice_channel_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "music_sessions",
+            "name": "voice_channel_id"
+          }
+        }
+      },
+      {
+        "name": "text_channel_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "music_sessions",
+            "name": "text_channel_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a0db0f4289c5fa2c0cc135923abe218644f96db26ed24b43896f154a6409135f"
+}

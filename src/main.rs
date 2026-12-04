@@ -7,6 +7,7 @@ mod events;
 mod guild_log;
 mod import;
 mod logging;
+mod music;
 mod panic;
 mod voice_rooms;
 

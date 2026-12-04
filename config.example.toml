@@ -22,6 +22,18 @@ path = "data/rpbot.db"
 # Directory for snapshots created by /backup.
 backup_dir = "data/backups"
 
+[music]
+# yt-dlp finds the audio stream of a URL or a YouTube search. Install it (and a JS runtime such
+# as deno, which YouTube needs) separately, e.g. `apk add yt-dlp deno`.
+yt_dlp = "yt-dlp"
+# Extra yt-dlp arguments, e.g. ["--cookies", "cookies.txt"] or ["--remote-components", "ejs:github"].
+yt_dlp_args = []
+# Leave the voice channel after this many seconds with an empty queue, or without people.
+idle_disconnect_secs = 600
+alone_disconnect_secs = 60
+# Maximum number of tracks in a server's queue.
+max_queue = 100
+
 [ai]
 # Without any [ai.providers.*] section AI is off and the bot does not need the
 # Message Content intent. With providers, enable "Message Content Intent" in the Developer Portal.
