@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.0] - 2026-12-04
+
+### Features
+
+- **db:** Connect pool on startup and close on shutdown
+- **db:** Add backup command
+- **db:** Add repositories and import data from the python bot
+
+### Documentation
+
+- Fix project description
+- Document database layer
+
+### Build
+
+- **db:** Add sqlx with sqlite and initial migration
+
+### CI
+
+- Build with sqlx offline data
+
 ## [0.1.0] - 2026-12-04
 
 ### Features
