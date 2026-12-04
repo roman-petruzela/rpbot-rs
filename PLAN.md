@@ -20,19 +20,19 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] `docs/ARCHITECTURE.md` první verze
  
 ## Fáze 1 – Databáze → v0.2.0
-- [ ] sqlx 0.9 (`runtime-tokio`, `sqlite-bundled`, `macros`, `migrate`, `chrono`; `rust-version` → 1.94),
+- [x] sqlx 0.9 (`runtime-tokio`, `sqlite-bundled`, `macros`, `migrate`, `chrono`; `rust-version` → 1.94),
       WAL, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout` 5 s, pool max 4, migrace při startu
       (`sqlx::migrate!()`), `pool.close()` při shutdownu, `.sqlx/` offline data, CI `SQLX_OFFLINE=true`
-- [ ] Config `[database] path = "data/rpbot.db"`, zálohy `data/backups/`, `/data` v `.gitignore`
-- [ ] Schéma (migrace 0001): `guild_settings` (guild_id PK; log kanál, auto-role, voice trigger,
+- [x] Config `[database] path = "data/rpbot.db"`, zálohy `data/backups/`, `/data` v `.gitignore`
+- [x] Schéma (migrace 0001): `guild_settings` (guild_id PK; log kanál, auto-role, voice trigger,
       šablona názvu voice, rules_text/invite_url/embed_color), `allowed_channels` (guild_id, channel_id),
       `quotes` (per guild: text, author, added_by, created_at), `eight_ball_answers` (**společné**, text UNIQUE).
       Discord ID jako INTEGER (i64). AI tabulky → Fáze 5, fronta hudby → Fáze 6 (vlastní migrace).
-- [ ] Vrstva repozitářů (`db/`): volné funkce s `impl SqliteExecutor`; jen funkce, které mají
+- [x] Vrstva repozitářů (`db/`): volné funkce s `impl SqliteExecutor`; jen funkce, které mají
       uživatele (import, backup) – čtecí přibudou s příkazy ve fázích 2–4 (kvůli `clippy -D warnings`)
-- [ ] `/backup` (VACUUM INTO) – **jen owner bota** (`owners_only`), soubor zůstane na disku, odpověď
+- [x] `/backup` (VACUUM INTO) – **jen owner bota** (`owners_only`), soubor zůstane na disku, odpověď
       ephemeral s názvem a velikostí (neposílat do Discordu – obsahuje data všech serverů)
-- [ ] Jednorázový import: `rpbot import-legacy --guild <ID> --from ../rpbot-py` (ruční parsování args,
+- [x] Jednorázový import: `rpbot import-legacy --guild <ID> --from ../rpbot-py` (ruční parsování args,
       offline, jedna transakce, idempotentní) – `quotes.txt` (`text - autor`), `8ball.txt`, `content.json`,
       `config.json` (log kanál, auto-role, voice trigger, šablona, allowlist)
  
