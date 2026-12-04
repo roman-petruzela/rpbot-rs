@@ -21,6 +21,10 @@ pub async fn handle(
             let ctx = framework.serenity_context;
             voice_rooms::guild_available(ctx, framework.user_data, guild).await
         }
+        FullEvent::Message { new_message } => {
+            let ctx = framework.serenity_context;
+            crate::ai::chat::message(ctx, framework.user_data, new_message).await
+        }
         _ => Ok(()),
     }
 }

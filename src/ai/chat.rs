@@ -1,17 +1,121 @@
-//! Discord side of AI chat: where AI may answer and the channel history as the model sees it.
+//! Discord side of AI chat: answering messages, where AI may answer and the channel history
+//! as the model sees it.
 
+use anyhow::Result;
 use poise::serenity_prelude::{
-    self as serenity, ChannelId, ContentSafeOptions, GetMessages, Message, MessageId,
+    self as serenity, ChannelId, ContentSafeOptions, CreateAllowedMentions, CreateMessage,
+    GetMessages, Mentionable, Message, MessageId,
 };
-
 use sqlx::SqlitePool;
 
 use super::Ai;
-use super::prompt::Line;
+use super::prompt::{self, Line};
+use crate::bot::Data;
 use crate::db;
+use crate::guild_log::{self, MAX_MESSAGE_CHARS};
 
 /// Sent when the model returns no text (e.g. blocked by its safety filters).
 pub const EMPTY_ANSWER: &str = "Nepodařilo se vygenerovat odpověď.";
+
+/// Answers a message that mentions the bot or replies to it, and with `auto_reply_chance`
+/// any message in an auto-reply channel. Failures go to the guild's log channel.
+pub async fn message(ctx: &serenity::Context, data: &Data, message: &Message) -> Result<()> {
+    let Some(ai) = &data.ai else {
+        return Ok(());
+    };
+    let Some(guild_id) = message.guild_id else {
+        return Ok(());
+    };
+    if message.author.bot || message.content.trim().is_empty() {
+        return Ok(());
+    }
+    let channel = message.channel_id;
+    let Access::Allowed { auto_reply } =
+        access(&data.pool, guild_id.get() as i64, channel.get() as i64).await?
+    else {
+        return Ok(());
+    };
+    let bot_id = ctx.cache.current_user().id;
+    let addressed = message.mentions_user_id(bot_id)
+        || message
+            .referenced_message
+            .as_ref()
+            .is_some_and(|replied| replied.author.id == bot_id);
+    let triggered = addressed || (auto_reply && rand::random_bool(ai.config.auto_reply_chance));
+    if !triggered || !ai.try_reserve(channel.get()) {
+        return Ok(());
+    }
+
+    // Stops when dropped.
+    let _typing = channel.start_typing(&ctx.http);
+    let Err(err) = answer(ctx, ai, &data.pool, message, bot_id).await else {
+        return Ok(());
+    };
+    tracing::warn!(%guild_id, %channel, "AI answer failed: {err:#}");
+    guild_log::send_to(
+        ctx.http.clone(),
+        data.pool.clone(),
+        guild_id,
+        format!("AI nemohla odpovědět v {}: {err:#}", channel.mention()),
+    );
+    // Silence is fine for an unprompted reply, not when someone asked.
+    if addressed {
+        message
+            .reply(ctx, "Teď ti nedokážu odpovědět, zkus to později.")
+            .await?;
+    }
+    Ok(())
+}
+
+async fn answer(
+    ctx: &serenity::Context,
+    ai: &Ai,
+    pool: &SqlitePool,
+    message: &Message,
+    bot_id: serenity::UserId,
+) -> Result<()> {
+    let history = history(ctx, message.channel_id, Some(message.id), ai).await?;
+    let input = readable(ctx, message, &strip_mention(&message.content, bot_id.get()));
+    let provider = ai.active_provider(pool).await?;
+    let (generated, model) = ai
+        .generate(
+            &provider,
+            &prompt::build(&history, &author_name(message), &input),
+        )
+        .await?;
+    tracing::info!(
+        guild_id = ?message.guild_id,
+        channel = %message.channel_id,
+        provider,
+        model,
+        finish_reason = generated.finish_reason,
+        "AI answered a message"
+    );
+    let text = match generated.text.trim() {
+        "" => EMPTY_ANSWER,
+        text => text,
+    };
+    for (index, part) in prompt::split(text, MAX_MESSAGE_CHARS)
+        .into_iter()
+        .enumerate()
+    {
+        // The model may write @everyone or mentions (also on a prompt's request): never ping.
+        let mut reply = CreateMessage::new()
+            .content(part)
+            .allowed_mentions(CreateAllowedMentions::new());
+        if index == 0 {
+            reply = reply.reference_message(message);
+        }
+        message.channel_id.send_message(&ctx.http, reply).await?;
+    }
+    Ok(())
+}
+
+/// `text` without mentions of the bot (`<@id>`, legacy `<@!id>`), which the model does not need.
+fn strip_mention(text: &str, bot_id: u64) -> String {
+    text.replace(&format!("<@{bot_id}>"), "")
+        .replace(&format!("<@!{bot_id}>"), "")
+}
 
 /// Earlier messages of the channel, oldest first, limited by `history_messages` and
 /// `history_hours`. `before`: the message being answered, which is not part of the history.
@@ -97,6 +201,12 @@ fn channel_access(channels: &[(i64, bool)], channel_id: i64) -> Access {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bot_mention_is_stripped() {
+        assert_eq!(strip_mention("<@42> ahoj <@!42>", 42).trim(), "ahoj");
+        assert_eq!(strip_mention("<@43> ahoj", 42), "<@43> ahoj");
+    }
 
     #[test]
     fn channel_list_decides_access() {
