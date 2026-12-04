@@ -25,7 +25,7 @@ pub async fn autorole(_ctx: Context<'_>) -> Result<(), Error> {
 /// Ukáže nastavenou auto-roli.
 #[poise::command(slash_command, rename = "show")]
 async fn autorole_show(ctx: Context<'_>) -> Result<(), Error> {
-    let guild_id = guild_id(ctx)?;
+    let guild_id = super::guild_key(ctx)?;
     let content = match settings::get(&ctx.data().pool, guild_id)
         .await?
         .auto_role_id
@@ -75,15 +75,8 @@ async fn autorole_set(
 /// Vypne auto-roli.
 #[poise::command(slash_command, rename = "off")]
 async fn autorole_off(ctx: Context<'_>) -> Result<(), Error> {
-    settings::clear_auto_role(&ctx.data().pool, guild_id(ctx)?).await?;
+    settings::clear_auto_role(&ctx.data().pool, super::guild_key(ctx)?).await?;
     tracing::info!(guild_id = ?ctx.guild_id(), "auto-role unset");
     guild_log::send(ctx, format!("{} vypnul auto-roli.", ctx.author().mention()));
     super::reply(ctx, "Auto-role vypnuta.").await
-}
-
-fn guild_id(ctx: Context<'_>) -> Result<i64, Error> {
-    let guild_id = ctx
-        .guild_id()
-        .context("guild-only command without a guild")?;
-    Ok(guild_id.get() as i64)
 }

@@ -2,12 +2,9 @@
 
 use poise::serenity_prelude::{self as serenity, FullEvent, Mentionable};
 
-use crate::bot::{Data, Error, discord_error_code};
+use crate::bot::{Data, Error, UNKNOWN_ROLE, discord_error_code};
 use crate::db::settings;
-use crate::guild_log;
-
-/// Discord's JSON error code for a deleted or unknown role.
-const UNKNOWN_ROLE: isize = 10011;
+use crate::{guild_log, voice_rooms};
 
 /// Called by poise for every gateway event. Errors are only written to the log file.
 pub async fn handle(
@@ -16,6 +13,14 @@ pub async fn handle(
 ) -> Result<(), Error> {
     match event {
         FullEvent::GuildMemberAddition { new_member } => auto_role(framework, new_member).await,
+        FullEvent::VoiceStateUpdate { old, new } => {
+            let ctx = framework.serenity_context;
+            voice_rooms::voice_state_update(ctx, framework.user_data, old.as_ref(), new).await
+        }
+        FullEvent::GuildCreate { guild, .. } => {
+            let ctx = framework.serenity_context;
+            voice_rooms::guild_available(ctx, framework.user_data, guild).await
+        }
         _ => Ok(()),
     }
 }

@@ -4,6 +4,7 @@ mod admin;
 mod autorole;
 mod core;
 mod embed;
+mod voice;
 
 use anyhow::Context as _;
 use poise::CreateReply;
@@ -25,6 +26,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         autorole::autorole(),
         embed::embed(),
         embed::edit_embed(),
+        voice::voicerooms(),
     ]
 }
 
@@ -60,4 +62,12 @@ async fn reply(ctx: Context<'_>, content: &str) -> Result<(), Error> {
     ctx.send(CreateReply::default().content(content).ephemeral(true))
         .await?;
     Ok(())
+}
+
+/// The command's guild id as stored in the database (guild-only commands).
+fn guild_key(ctx: Context<'_>) -> Result<i64, Error> {
+    let guild_id = ctx
+        .guild_id()
+        .context("guild-only command without a guild")?;
+    Ok(guild_id.get() as i64)
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE guild_settings SET voice_trigger_channel_id = NULL WHERE guild_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "e4bd145d4f15ed7157398a8f38e0ac19b37ebf9822b2c2d03b77fc9465242102"
+}
