@@ -21,7 +21,7 @@ Currently implemented:
 - AI chat (Gemini, Anthropic, any OpenAI-compatible API incl. Ollama): answers mentions, replies and
   `/ai`, optionally joins conversations in chosen channels; uses the recent channel history as context
 - Music from YouTube and other sites (via yt-dlp): queue per server that survives a restart, the bot
-  leaves when the queue is empty or nobody listens; `/gragas_jumpscare` plays a sound to a member
+  leaves when the queue is empty or nobody listens; `/jumpscare` plays a sound to a member
 - Czech, ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
@@ -136,7 +136,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
   `temperature`, `max_output_tokens`. Without providers AI is off. See `config.example.toml`.
 - `[music]` – `yt_dlp` (program), `yt_dlp_args` (extra arguments, e.g. cookies), `idle_disconnect_secs`
   (default 600), `alone_disconnect_secs` (default 60), `max_queue` (default 100) and `jumpscare_sound`
-  (sound file for `/gragas_jumpscare`, not shipped with the bot; without it the command is unavailable).
+  (sound file for `/jumpscare`, not shipped with the bot; without it the command is unavailable).
 
 ## Commands
 
@@ -169,7 +169,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 | `/nowplaying` | Current track, who added it, position, tracks left. |
 | `/pause`, `/resume`, `/skip` | Control playback; only for members in the bot's voice channel. |
 | `/stop` | Stops playback, clears the queue and leaves; only for members in the bot's voice channel. |
-| `/gragas_jumpscare <member>` | Joins the member's voice channel, plays `music.jumpscare_sound` and leaves (not while music plays). |
+| `/jumpscare <member>` | Joins the member's voice channel, plays `music.jumpscare_sound` and leaves (not while music plays). |
 | `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
 
 All commands except `/ping`, `/status`, `/voice`, `/ai`, the music and the fun commands require the Administrator permission (Discord hides them from

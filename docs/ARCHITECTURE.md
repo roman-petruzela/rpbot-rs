@@ -16,12 +16,12 @@ from a server to a low-power device such as a Raspberry Pi or an old phone, mana
 | `bot.rs` | poise framework, shared `Data`, command registration, global error handler, channel allowlist check, signal handling and shutdown |
 | `events.rs` | poise event handler: routes gateway events (member joined, voice state changed, guild available, message) |
 | `ai/` | AI chat: `AiProvider` trait with `gemini`, `anthropic`, `openai` (HTTP via reqwest), `Ai` (model fallback, retries, timeout, per-channel rate limit), `prompt` (prompt text, splitting answers), `chat` (answering messages, channel access, history) |
-| `music/` | Music playback with songbird: `Music` (queue playback, track end handling, disconnect timers, resume after restart, `/gragas_jumpscare` sound), `leave_all` on shutdown |
+| `music/` | Music playback with songbird: `Music` (queue playback, track end handling, disconnect timers, resume after restart, `/jumpscare` sound), `leave_all` on shutdown |
 | `voice_rooms.rs` | Temporary voice rooms: creating, deleting empty ones, clean-up when a guild becomes available |
 | `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
 | `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`, `music`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/gragas_jumpscare`; `ai`: `/ai`, `/aiconfig`; `music`: `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`) |
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/jumpscare`; `ai`: `/ai`, `/aiconfig`; `music`: `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`) |
 
 ## Configuration and data
 
@@ -170,7 +170,7 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
 - **Restart**: on shutdown the bot leaves every voice channel, keeping queues and sessions. On `GuildCreate`
   a stored session with people still in its channel is resumed from the start of the interrupted track;
   otherwise the session is forgotten and the queue waits for the next `/play`.
-- **`/gragas_jumpscare`**: joins the member's channel, plays `music.jumpscare_sound` and leaves; refused
+- **`/jumpscare`**: joins the member's channel, plays `music.jumpscare_sound` and leaves; refused
   while the bot is in a voice channel of the guild. The sound is not in the repository (third-party asset).
 
 ## Discord log channel
