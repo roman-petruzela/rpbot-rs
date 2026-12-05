@@ -150,7 +150,8 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
   `davey`/openmls), registered on the serenity client. yt-dlp (external program) finds the stream, songbird
   downloads it over HTTP and symphonia demuxes it (WebM, MP4, Ogg, MP3). Opus from YouTube is passed
   through without re-encoding; there is no ffmpeg process. libopus (C) is built from source and linked
-  statically (`opus2` feature `bundled`, needs `cmake`).
+  statically (`opus2` feature `bundled`, needs `cmake`). `RetryYtdl` wraps songbird's `YoutubeDl` and retries
+  a 403 for a few seconds: googlevideo rejects a stream URL for the first 2-4 s after yt-dlp made it.
 - **Queue in SQLite**: `music_queue` holds the page URL, title and requester; the lowest id of a guild is the
   track playing. Only the page URL is stored, the stream URL expires, so yt-dlp runs again right before a
   track starts. `music_sessions` holds the voice channel and the text channel for announcements.
