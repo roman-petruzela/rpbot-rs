@@ -11,5 +11,8 @@ config.toml
 *.db-shm
 *.db-wal
 
+# Claude Code project settings and agents
+/.claude
+
 # Release packaging output
 /dist
