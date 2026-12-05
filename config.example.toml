@@ -45,7 +45,7 @@ system_prompt = "You are a friendly Discord bot. Keep responses concise and usef
 # Earlier channel messages sent as context: not older than history_hours, at most history_messages (1-100).
 history_hours = 12
 history_messages = 50
-# Probability (0-1) of an unprompted reply in auto-reply channels (/aiconfig channel add ... auto).
+# Probability (0-1) of an unprompted reply in channels set to "Občas i bez zmínky" (/aiconfig channel add).
 auto_reply_chance = 0.2
 # Minimum seconds between two AI replies in one channel.
 min_interval_secs = 6
