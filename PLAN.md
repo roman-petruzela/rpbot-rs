@@ -71,13 +71,15 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
       Message Content intent jen s nakonfigurovaným providerem
  
 ## Fáze 6 – Hudba → v0.7.0
-- [ ] **Nejdřív ověřit, že songbird podporuje Discord DAVE (E2EE voice, povinné od 03/2026).**
-      Pokud ne, navrhnout řešení (např. crate `davey`) a probrat se mnou.
-- [ ] songbird + yt-dlp, `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`
-- [ ] Persistence fronty v DB (vlastní migrace), obnova po restartu
-- [ ] Odpojení při prázdném kanálu / nečinnosti
-- [ ] `/gragas_jumpscare` (přehraje zvuk členovi ve voice)
- 
+- [x] **Ověřeno: songbird 0.6 podporuje DAVE** (crate `davey`, čistý Rust, součást driveru); libopus
+      se staví ze zdrojáků (`opus2/bundled`, v CI `cmake`), bez ffmpeg (symphonia + Opus passthrough)
+- [x] songbird + yt-dlp, `/play` (URL nebo hledání), `/queue`, `/nowplaying`, `/pause`, `/resume`,
+      `/skip`, `/stop`; ovládání jen z kanálu bota
+- [x] Persistence fronty v DB (migrace 0006 `music_queue`, `music_sessions`), obnova po restartu
+      (když jsou v kanálu lidi); při vypnutí bot opustí voice
+- [x] Odpojení při prázdném kanálu / nečinnosti (`idle_disconnect_secs`, `alone_disconnect_secs`)
+- [x] `/gragas_jumpscare` (zvuk z `music.jumpscare_sound`, není v repu; odmítne, když hraje hudba)
+
 ## Fáze 7 – Deploy → v0.8.0
 - [ ] Service soubory pro OpenRC i systemd (vlastní uživatel `rpbot`, automatický restart, data v
       `/var/lib/rpbot`, logy v `/var/log/rpbot`)
