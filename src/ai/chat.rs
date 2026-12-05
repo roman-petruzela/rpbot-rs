@@ -12,6 +12,7 @@ use super::Ai;
 use super::prompt::{self, Line};
 use crate::bot::Data;
 use crate::db;
+use crate::db::ai::ReplyMode;
 use crate::guild_log::{self, MAX_MESSAGE_CHARS};
 
 /// Sent when the model returns no text (e.g. blocked by its safety filters).
@@ -30,7 +31,7 @@ pub async fn message(ctx: &serenity::Context, data: &Data, message: &Message) ->
         return Ok(());
     }
     let channel = message.channel_id;
-    let Access::Allowed { auto_reply } =
+    let Access::Allowed { mode } =
         access(&data.pool, guild_id.get() as i64, channel.get() as i64).await?
     else {
         return Ok(());
@@ -41,7 +42,12 @@ pub async fn message(ctx: &serenity::Context, data: &Data, message: &Message) ->
             .referenced_message
             .as_ref()
             .is_some_and(|replied| replied.author.id == bot_id);
-    let triggered = addressed || (auto_reply && rand::random_bool(ai.config.auto_reply_chance));
+    let unprompted = match mode {
+        ReplyMode::Mention => false,
+        ReplyMode::Sometimes => rand::random_bool(ai.config.auto_reply_chance),
+        ReplyMode::Always => true,
+    };
+    let triggered = addressed || unprompted;
     if !triggered || !ai.try_reserve(channel.get()) {
         return Ok(());
     }
@@ -174,8 +180,8 @@ pub enum Access {
     Off,
     /// The guild has AI channels and this is not one of them.
     OtherChannel,
-    /// AI answers here; `auto_reply`: also unprompted.
-    Allowed { auto_reply: bool },
+    /// AI answers here, unprompted according to `mode`.
+    Allowed { mode: ReplyMode },
 }
 
 pub async fn access(pool: &SqlitePool, guild_id: i64, channel_id: i64) -> sqlx::Result<Access> {
@@ -188,12 +194,14 @@ pub async fn access(pool: &SqlitePool, guild_id: i64, channel_id: i64) -> sqlx::
     ))
 }
 
-fn channel_access(channels: &[(i64, bool)], channel_id: i64) -> Access {
+fn channel_access(channels: &[(i64, ReplyMode)], channel_id: i64) -> Access {
     if channels.is_empty() {
-        return Access::Allowed { auto_reply: false };
+        return Access::Allowed {
+            mode: ReplyMode::Mention,
+        };
     }
     match channels.iter().find(|(id, _)| *id == channel_id) {
-        Some(&(_, auto_reply)) => Access::Allowed { auto_reply },
+        Some(&(_, mode)) => Access::Allowed { mode },
         None => Access::OtherChannel,
     }
 }
@@ -210,19 +218,16 @@ mod tests {
 
     #[test]
     fn channel_list_decides_access() {
-        assert_eq!(
-            channel_access(&[], 1),
-            Access::Allowed { auto_reply: false }
-        );
-        let channels = [(1, true), (2, false)];
-        assert_eq!(
-            channel_access(&channels, 1),
-            Access::Allowed { auto_reply: true }
-        );
-        assert_eq!(
-            channel_access(&channels, 2),
-            Access::Allowed { auto_reply: false }
-        );
+        let allowed = |mode| Access::Allowed { mode };
+        assert_eq!(channel_access(&[], 1), allowed(ReplyMode::Mention));
+        let channels = [
+            (1, ReplyMode::Sometimes),
+            (2, ReplyMode::Mention),
+            (4, ReplyMode::Always),
+        ];
+        assert_eq!(channel_access(&channels, 1), allowed(ReplyMode::Sometimes));
+        assert_eq!(channel_access(&channels, 2), allowed(ReplyMode::Mention));
+        assert_eq!(channel_access(&channels, 4), allowed(ReplyMode::Always));
         assert_eq!(channel_access(&channels, 3), Access::OtherChannel);
     }
 }

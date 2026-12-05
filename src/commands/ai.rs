@@ -8,6 +8,7 @@ use crate::ai::chat::{self, Access};
 use crate::ai::prompt;
 use crate::bot::{Context, Error};
 use crate::db;
+use crate::db::ai::ReplyMode;
 use crate::guild_log::{self, MAX_MESSAGE_CHARS};
 
 use super::{guild_key, reply};
@@ -112,9 +113,10 @@ async fn aiconfig_status(ctx: Context<'_>) -> Result<(), Error> {
     } else {
         channels
             .iter()
-            .map(|&(id, auto)| {
-                let auto = if auto { " (auto)" } else { "" };
-                format!("<#{id}>{auto}")
+            .map(|&(id, mode)| match mode {
+                ReplyMode::Mention => format!("<#{id}>"),
+                ReplyMode::Sometimes => format!("<#{id}> (občas)"),
+                ReplyMode::Always => format!("<#{id}> (vše)"),
             })
             .collect::<Vec<_>>()
             .join(", ")
@@ -123,7 +125,7 @@ async fn aiconfig_status(ctx: Context<'_>) -> Result<(), Error> {
         ctx,
         &format!(
             "AI: **{state}**\nProvider: `{provider}` (model `{model}`)\nKanály: {channels}\n\
-             Auto-odpověď: {:.0} % zpráv, nejvýš jedna odpověď za {} s v kanálu.",
+             Režim „občas“: {:.0} % zpráv, nejvýš jedna odpověď za {} s v kanálu.",
             ai.config.auto_reply_chance * 100.0,
             ai.config.min_interval_secs
         ),
@@ -164,7 +166,7 @@ async fn aiconfig_channel(_ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Povolí AI v kanálu (nebo změní auto-odpovídání).
+/// Povolí AI v kanálu (nebo změní, kdy odpovídá).
 #[poise::command(slash_command, rename = "add", category = "admin")]
 async fn aiconfig_channel_add(
     ctx: Context<'_>,
@@ -172,17 +174,23 @@ async fn aiconfig_channel_add(
     #[description = "Kanál, kde bude AI odpovídat"]
     #[channel_types("Text", "News", "Voice")]
     channel: serenity::GuildChannel,
-    #[description = "Odpovídat občas i bez zmínky (výchozí: ne)"] auto: Option<bool>,
+    #[rename = "odpovídání"]
+    #[description = "Kdy odpovídat (výchozí: jen na zmínku)"]
+    mode: Option<ReplyMode>,
 ) -> Result<(), Error> {
-    let auto = auto.unwrap_or(false);
+    let mode = mode.unwrap_or(ReplyMode::Mention);
     db::ai::set_channel(
         &ctx.data().pool,
         guild_key(ctx)?,
         channel.id.get() as i64,
-        auto,
+        mode,
     )
     .await?;
-    let mode = if auto { " s auto-odpovídáním" } else { "" };
+    let mode = match mode {
+        ReplyMode::Mention => "",
+        ReplyMode::Sometimes => " (občas odpovídá i bez zmínky)",
+        ReplyMode::Always => " (odpovídá na každou zprávu)",
+    };
     guild_log::send(
         ctx,
         format!(

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO ai_channels (guild_id, channel_id, reply_mode) VALUES (?, ?, ?)\n         ON CONFLICT DO UPDATE SET reply_mode = excluded.reply_mode",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "bb115cae612dbec595fc681ebdeb58eebfcf22bb1a946686e6f61f03df7dd3a5"
+}

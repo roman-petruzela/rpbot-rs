@@ -3,6 +3,27 @@
 
 use sqlx::SqliteExecutor;
 
+/// When the bot answers in an AI channel (it always answers a mention or a reply).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, poise::ChoiceParameter)]
+pub enum ReplyMode {
+    #[name = "Jen na zmínku"]
+    Mention = 0,
+    #[name = "Občas i bez zmínky"]
+    Sometimes = 1,
+    #[name = "Na každou zprávu"]
+    Always = 2,
+}
+
+impl ReplyMode {
+    fn from_db(value: i64) -> Self {
+        match value {
+            1 => Self::Sometimes,
+            2 => Self::Always,
+            _ => Self::Mention,
+        }
+    }
+}
+
 /// Whether AI is turned on in the guild (off by default).
 pub async fn enabled(executor: impl SqliteExecutor<'_>, guild_id: i64) -> sqlx::Result<bool> {
     let enabled = sqlx::query_scalar!(
@@ -30,37 +51,37 @@ pub async fn set_enabled(
     Ok(())
 }
 
-/// `(channel_id, auto_reply)` of the guild's AI channels; empty means every channel.
+/// `(channel_id, reply_mode)` of the guild's AI channels; empty means every channel.
 pub async fn channels(
     executor: impl SqliteExecutor<'_>,
     guild_id: i64,
-) -> sqlx::Result<Vec<(i64, bool)>> {
+) -> sqlx::Result<Vec<(i64, ReplyMode)>> {
     let rows = sqlx::query!(
-        r#"SELECT channel_id, auto_reply AS "auto_reply: bool"
-           FROM ai_channels WHERE guild_id = ? ORDER BY channel_id"#,
+        "SELECT channel_id, reply_mode
+           FROM ai_channels WHERE guild_id = ? ORDER BY channel_id",
         guild_id,
     )
     .fetch_all(executor)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|row| (row.channel_id, row.auto_reply))
+        .map(|row| (row.channel_id, ReplyMode::from_db(row.reply_mode)))
         .collect())
 }
 
-/// Adds an AI channel, or changes its auto-reply flag when it is already there.
+/// Adds an AI channel, or changes its reply mode when it is already there.
 pub async fn set_channel(
     executor: impl SqliteExecutor<'_>,
     guild_id: i64,
     channel_id: i64,
-    auto_reply: bool,
+    mode: ReplyMode,
 ) -> sqlx::Result<()> {
     sqlx::query!(
-        "INSERT INTO ai_channels (guild_id, channel_id, auto_reply) VALUES (?, ?, ?)
-         ON CONFLICT DO UPDATE SET auto_reply = excluded.auto_reply",
+        "INSERT INTO ai_channels (guild_id, channel_id, reply_mode) VALUES (?, ?, ?)
+         ON CONFLICT DO UPDATE SET reply_mode = excluded.reply_mode",
         guild_id,
         channel_id,
-        auto_reply,
+        mode as i64,
     )
     .execute(executor)
     .await?;
@@ -130,18 +151,23 @@ mod tests {
     #[tokio::test]
     async fn channels_roundtrip() {
         let pool = test_pool().await;
-        set_channel(&pool, 1, 20, false).await.unwrap();
-        set_channel(&pool, 1, 10, true).await.unwrap();
-        set_channel(&pool, 1, 20, true).await.unwrap();
-        set_channel(&pool, 2, 30, false).await.unwrap();
+        set_channel(&pool, 1, 20, ReplyMode::Mention).await.unwrap();
+        set_channel(&pool, 1, 10, ReplyMode::Sometimes)
+            .await
+            .unwrap();
+        set_channel(&pool, 1, 20, ReplyMode::Always).await.unwrap();
+        set_channel(&pool, 2, 30, ReplyMode::Mention).await.unwrap();
         assert_eq!(
             channels(&pool, 1).await.unwrap(),
-            vec![(10, true), (20, true)]
+            vec![(10, ReplyMode::Sometimes), (20, ReplyMode::Always)]
         );
 
         assert!(remove_channel(&pool, 1, 10).await.unwrap());
         assert!(!remove_channel(&pool, 1, 10).await.unwrap());
-        assert_eq!(channels(&pool, 1).await.unwrap(), vec![(20, true)]);
+        assert_eq!(
+            channels(&pool, 1).await.unwrap(),
+            vec![(20, ReplyMode::Always)]
+        );
     }
 
     #[tokio::test]
