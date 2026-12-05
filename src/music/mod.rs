@@ -4,6 +4,10 @@
 //! [`Music::play_next`]. When a track ends (finished or failed), songbird calls [`TrackEnd`],
 //! which removes it from the queue and plays the next one. `/skip` and `/stop` take the
 //! current track away first, so the end event of a track stopped by them is ignored.
+//!
+//! The bot leaves the voice channel after `idle_disconnect_secs` with an empty queue and after
+//! `alone_disconnect_secs` without people. The queue and the session stay in the database when
+//! the bot shuts down, so after a restart it rejoins and plays the interrupted track again.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -11,11 +15,14 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, anyhow};
 use async_trait::async_trait;
-use poise::serenity_prelude::{self as serenity, ChannelId, GuildId, Mentionable, UserId};
+use poise::serenity_prelude::{
+    self as serenity, ChannelId, GuildId, Mentionable, UserId, VoiceState,
+};
 use songbird::input::YoutubeDl;
 use songbird::tracks::{PlayMode, TrackHandle};
 use songbird::{Event, EventContext, EventHandler, Songbird, TrackEvent};
 use sqlx::SqlitePool;
+use tokio::task::AbortHandle;
 
 use crate::config::MusicConfig;
 use crate::db::music::{self as db, Session, Track};
@@ -39,6 +46,17 @@ struct Inner {
     songbird: Arc<Songbird>,
     /// Queue id and handle of the track playing (or paused) in each guild.
     current: Mutex<HashMap<GuildId, (i64, TrackHandle)>>,
+    /// Pending disconnects.
+    timers: Mutex<HashMap<(GuildId, Timer), AbortHandle>>,
+}
+
+/// Why the bot would leave the voice channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Timer {
+    /// The queue is empty.
+    Idle,
+    /// Nobody listens.
+    Alone,
 }
 
 /// A track found by yt-dlp.
@@ -65,7 +83,12 @@ impl Music {
             cache,
             songbird,
             current: Mutex::default(),
+            timers: Mutex::default(),
         }))
+    }
+
+    pub fn songbird(&self) -> &Songbird {
+        &self.0.songbird
     }
 
     pub fn config(&self) -> &MusicConfig {
@@ -77,6 +100,10 @@ impl Music {
             .current
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn timer_map(&self) -> MutexGuard<'_, HashMap<(GuildId, Timer), AbortHandle>> {
+        self.0.timers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Queue id and handle of the track playing (or paused) in the guild.
@@ -146,8 +173,10 @@ impl Music {
         };
         let Some(track) = db::head(&self.0.pool, guild.get() as i64).await? else {
             self.current_map().remove(&guild);
+            self.set_timer(guild, Timer::Idle);
             return Ok(());
         };
+        self.cancel_timer(guild, Timer::Idle);
         // The stream URL is looked up now: yt-dlp runs again when the track starts.
         let input = self.ytdl(&track.source, false);
         let handle = call.lock().await.play_only_input(input.into());
@@ -188,6 +217,10 @@ impl Music {
 
     /// A track ended by itself (finished or failed): remove it and play the next one.
     async fn track_ended(&self, guild: GuildId, track: Track, error: Option<String>) {
+        if self.0.songbird.get(guild).is_none() {
+            // The bot left (shutdown, kicked): the track stays queued for the next start.
+            return;
+        }
         if self.take_current(guild, Some(track.id)).is_none() {
             // Skipped or stopped: whoever did it takes care of the queue.
             return;
@@ -224,11 +257,140 @@ impl Music {
     /// Clears the queue and leaves the voice channel.
     pub async fn stop(&self, guild: GuildId) -> Result<()> {
         self.take_current(guild, None);
+        self.cancel_timer(guild, Timer::Idle);
+        self.cancel_timer(guild, Timer::Alone);
         let key = guild.get() as i64;
         db::clear(&self.0.pool, key).await?;
         db::remove_session(&self.0.pool, key).await?;
         self.leave(guild).await;
         Ok(())
+    }
+
+    /// Starts a disconnect timer; an Alone timer that already runs keeps its deadline.
+    fn set_timer(&self, guild: GuildId, timer: Timer) {
+        let mut timers = self.timer_map();
+        let running = timers.get(&(guild, timer));
+        if timer == Timer::Alone && running.is_some_and(|task| !task.is_finished()) {
+            return;
+        }
+        let secs = match timer {
+            Timer::Idle => self.0.config.idle_disconnect_secs,
+            Timer::Alone => self.0.config.alone_disconnect_secs,
+        };
+        let music = self.clone();
+        let task = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(secs)).await;
+            // In its own task: disconnecting cancels the timers, and with them this task.
+            tokio::spawn(async move { music.timer_fired(guild, timer).await });
+        });
+        if let Some(old) = timers.insert((guild, timer), task.abort_handle()) {
+            old.abort();
+        }
+    }
+
+    fn cancel_timer(&self, guild: GuildId, timer: Timer) {
+        if let Some(task) = self.timer_map().remove(&(guild, timer)) {
+            task.abort();
+        }
+    }
+
+    async fn timer_fired(&self, guild: GuildId, timer: Timer) {
+        // Checked again: the situation may have changed right before the timer was cancelled.
+        let text = match timer {
+            Timer::Idle if self.current(guild).is_none() => format!(
+                "Odpojeno z voice po {} min bez hudby.",
+                self.0.config.idle_disconnect_secs / 60
+            ),
+            Timer::Alone if self.listeners(guild) == Some(0) => {
+                "Odpojeno z voice, nikdo neposlouchal.".to_owned()
+            }
+            _ => return,
+        };
+        tracing::info!(%guild, ?timer, "leaving voice");
+        self.announce(guild, text).await;
+        // The queue stays (the next /play continues with it), the session goes.
+        self.take_current(guild, None);
+        self.cancel_timer(guild, Timer::Idle);
+        self.cancel_timer(guild, Timer::Alone);
+        if let Err(err) = db::remove_session(&self.0.pool, guild.get() as i64).await {
+            tracing::warn!(%guild, "cannot remove music session: {err}");
+        }
+        self.leave(guild).await;
+    }
+
+    /// People (not bots) in the bot's voice channel; `None` when the bot is not connected.
+    fn listeners(&self, guild: GuildId) -> Option<usize> {
+        let channel = self.bot_channel(guild)?;
+        let bot = self.0.cache.current_user().id;
+        let guild = self.0.cache.guild(guild)?;
+        Some(listeners(guild.voice_states.values(), channel, |user| {
+            user == bot || guild.members.get(&user).is_some_and(|m| m.user.bot)
+        }))
+    }
+
+    /// Any voice state change: follows the bot being moved or disconnected and starts or
+    /// cancels the Alone timer.
+    pub async fn voice_state_update(&self, state: &VoiceState) {
+        let Some(guild) = state.guild_id else {
+            return;
+        };
+        if state.user_id == self.0.cache.current_user().id {
+            let Some(channel) = state.channel_id else {
+                // Disconnected by someone else (or by the bot itself): drop the call, keep the
+                // queue and session, so the next start resumes them.
+                self.take_current(guild, None);
+                self.cancel_timer(guild, Timer::Idle);
+                self.cancel_timer(guild, Timer::Alone);
+                self.leave(guild).await;
+                return;
+            };
+            if let Err(err) = self.moved(guild, channel).await {
+                tracing::warn!(%guild, "cannot update music session: {err}");
+            }
+        }
+        match self.listeners(guild) {
+            Some(0) => self.set_timer(guild, Timer::Alone),
+            Some(_) => self.cancel_timer(guild, Timer::Alone),
+            None => {}
+        }
+    }
+
+    /// Remembers the bot's new channel after an admin moved it.
+    async fn moved(&self, guild: GuildId, channel: ChannelId) -> Result<()> {
+        let key = guild.get() as i64;
+        if let Some(mut session) = db::session(&self.0.pool, key).await?
+            && session.voice_channel_id != channel.get() as i64
+        {
+            session.voice_channel_id = channel.get() as i64;
+            db::set_session(&self.0.pool, key, session).await?;
+        }
+        Ok(())
+    }
+
+    /// The guild became available (start-up, reconnect): rejoins a session interrupted by a
+    /// restart when people are still in its channel, otherwise forgets the session.
+    pub async fn guild_available(&self, guild: &serenity::Guild) -> Result<()> {
+        if self.0.songbird.get(guild.id).is_some() {
+            return Ok(());
+        }
+        let key = guild.id.get() as i64;
+        let Some(session) = db::session(&self.0.pool, key).await? else {
+            return Ok(());
+        };
+        let voice = ChannelId::new(session.voice_channel_id as u64);
+        let bot = self.0.cache.current_user().id;
+        let people = listeners(guild.voice_states.values(), voice, |user| {
+            user == bot || guild.members.get(&user).is_some_and(|m| m.user.bot)
+        });
+        if people == 0 || db::len(&self.0.pool, key).await? == 0 {
+            db::remove_session(&self.0.pool, key).await?;
+            return Ok(());
+        }
+        tracing::info!(guild = %guild.id, channel = %voice, "resuming music");
+        self.announce(guild.id, "Pokračuji v přehrávání po restartu.".to_owned())
+            .await;
+        let text = ChannelId::new(session.text_channel_id as u64);
+        self.start(guild.id, voice, text).await
     }
 
     async fn leave(&self, guild: GuildId) {
@@ -258,6 +420,27 @@ impl Music {
     }
 }
 
+/// Leaves every voice channel before a shutdown; queues and sessions stay for the next start.
+pub async fn leave_all(songbird: &Songbird) {
+    let guilds: Vec<_> = songbird.iter().map(|(guild, _)| guild).collect();
+    for guild in guilds {
+        if let Err(err) = songbird.remove(guild).await {
+            tracing::warn!(?guild, "cannot leave voice: {err}");
+        }
+    }
+}
+
+/// How many voice states in `channel` are not bots.
+fn listeners<'a>(
+    states: impl Iterator<Item = &'a VoiceState>,
+    channel: ChannelId,
+    is_bot: impl Fn(UserId) -> bool,
+) -> usize {
+    states
+        .filter(|state| state.channel_id == Some(channel) && !is_bot(state.user_id))
+        .count()
+}
+
 /// Called by songbird when a track stops for any reason (failures included).
 struct TrackEnd {
     music: Music,
@@ -279,5 +462,35 @@ impl EventHandler for TrackEnd {
         let (music, guild, track) = (self.music.clone(), self.guild, self.track.clone());
         tokio::spawn(async move { music.track_ended(guild, track, error).await });
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(user: u64, channel: Option<u64>) -> VoiceState {
+        serde_json::from_value(serde_json::json!({
+            "channel_id": channel.map(|id| id.to_string()),
+            "user_id": user.to_string(),
+            "session_id": "s",
+            "deaf": false, "mute": false, "self_deaf": false, "self_mute": false, "self_video": false,
+            "suppress": false, "request_to_speak_timestamp": null
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn bots_are_not_listeners() {
+        let states = [
+            state(1, Some(10)),
+            state(2, Some(10)),
+            state(3, Some(20)),
+            state(4, None),
+        ];
+        let is_bot = |user: UserId| user.get() == 1;
+        assert_eq!(listeners(states.iter(), ChannelId::new(10), is_bot), 1);
+        assert_eq!(listeners(states.iter(), ChannelId::new(20), is_bot), 1);
+        assert_eq!(listeners(states.iter(), ChannelId::new(30), is_bot), 0);
     }
 }
