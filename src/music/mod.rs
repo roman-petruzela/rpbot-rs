@@ -31,7 +31,7 @@ use tokio::task::AbortHandle;
 use crate::config::MusicConfig;
 use crate::db::music::{self as db, Session, Track};
 
-/// Longest sound `/gragas_jumpscare` waits for before leaving.
+/// Longest sound `/jumpscare` waits for before leaving.
 const JUMPSCARE_MAX: Duration = Duration::from_secs(30);
 
 /// How long yt-dlp may take to find a track.

@@ -1,4 +1,4 @@
-//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/gragas_jumpscare`.
+//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/jumpscare`.
 
 use poise::CreateReply;
 use poise::serenity_prelude::{self as serenity, Mentionable};
@@ -6,9 +6,9 @@ use poise::serenity_prelude::{self as serenity, Mentionable};
 use crate::bot::{Context, Error};
 use crate::db;
 
-/// Přehraje Gragas zvuk členovi ve voice kanálu.
+/// Přehraje zvuk členovi ve voice kanálu.
 #[poise::command(slash_command, guild_only)]
-pub async fn gragas_jumpscare(
+pub async fn jumpscare(
     ctx: Context<'_>,
     #[rename = "člen"]
     #[description = "Komu ho přehrát"]

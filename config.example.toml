@@ -33,8 +33,8 @@ idle_disconnect_secs = 600
 alone_disconnect_secs = 60
 # Maximum number of tracks in a server's queue.
 max_queue = 100
-# Sound file for /gragas_jumpscare (ogg, mp3, m4a, ...); not shipped with the bot.
-# jumpscare_sound = "sounds/gragas.ogg"
+# Sound file for /jumpscare (ogg, mp3, m4a, ...); not shipped with the bot.
+# jumpscare_sound = "sounds/jumpscare.ogg"
 
 [ai]
 # Without any [ai.providers.*] section AI is off and the bot does not need the
