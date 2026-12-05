@@ -90,8 +90,8 @@ Discord interaction → serenity gateway event → poise finds the command → b
   poise from the interaction data, no cache needed), so a mistaken override in the server's Integrations
   settings cannot open them to everyone. Commands affecting the whole bot (`/backup`, `/restart`,
   `/shutdown`) are `owners_only`, because one instance may serve several servers.
-- **Channel allowlist**: a global `command_check`. Commands with `category = "admin"` (also through a
-  parent command) and DMs are exempt; an empty list allows every channel. A refused command gets an
+- **Channel allowlist**: a global `command_check`. Commands with `category = "admin"` or `"room"`
+  (`/voice`, typed in a voice room's own chat; also through a parent command) and DMs are exempt; an empty list allows every channel. A refused command gets an
   ephemeral reply listing the allowed channels – unlike the Python bot's silent ignore, which would show
   "the application did not respond" for slash commands.
 - **Errors**: commands return `Result`; every `FrameworkError` goes to the single `on_error` in `bot.rs`.
@@ -131,9 +131,9 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
 - **Who decides**: providers and models are in `config.toml`, API keys in the environment. The active
   provider is bot-wide (`bot_settings`), switched only by the bot owner, who pays for the keys; an unknown
   stored name falls back to `default_provider`. Server admins turn AI on (`guild_settings.ai_enabled`,
-  off by default) and pick channels (`ai_channels`, empty = all; `auto_reply` = unprompted replies).
+  off by default) and pick channels (`ai_channels`, empty = all; `reply_mode`: 0 mention only, 1 sometimes, 2 every message).
 - **Triggers** (`FullEvent::Message`): a mention of the bot, a reply to the bot, or with
-  `auto_reply_chance` any message in an auto-reply channel. Bots and DMs are ignored. `/ai <question>` is
+  `auto_reply_chance` any message in a channel with mode "sometimes", and every message in one with mode "always" (the per-channel rate limit still applies). Bots and DMs are ignored. `/ai <question>` is
   the explicit way; both go through the same channel access check.
 - **Rate limit**: an in-memory map channel → last reply. The slot is taken *before* the request, so two
   quick messages cannot both start one (the Python bot marked it after success). It resets on restart.

@@ -152,7 +152,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 | `/roleall <role>` | Gives a role to every member except bots. Needs Server Members Intent and Manage Roles. |
 | `/autorole show\|set\|off` | Role every new member gets when joining the server. |
 | `/voicerooms show\|set <channel> [name]\|off` | Temporary voice rooms. Joining the trigger channel creates a room next to it with the trigger channel's permissions and moves the member there; `{name}` in the name is the member's display name (default `Místnost {name}`). Empty rooms are deleted. |
-| `/voice lock` | For the room owner: locks / unlocks the room for everyone else. |
+| `/voice lock` | For the room owner (works in the room's own chat even when the channel allowlist is set): locks / unlocks the room for everyone else. |
 | `/voice deny <member>` | For the room owner: denies / allows one member (a denied member in the room is disconnected). |
 | `/pero` | Random size 1–30 cm. |
 | `/mince` | Coin flip. |
@@ -162,7 +162,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 | `/quote random` | Random quote of this server. Replies repeating member text never ping anyone. |
 | `/ai <question>` | Asks the AI; the recent messages of the channel are sent along as context. The bot also answers when mentioned or replied to. |
 | `/aiconfig status\|on\|off` | AI in this server (off by default), active provider and model, AI channels. |
-| `/aiconfig channel add <channel> [auto]\|remove <channel>` | Channels where AI answers (empty list = all). With `auto` the bot sometimes joins the conversation unprompted (`ai.auto_reply_chance`). |
+| `/aiconfig channel add <channel> [odpovídání]\|remove <channel>` | Channels where AI answers (empty list = all). `odpovídání`: *Jen na zmínku* (default), *Občas i bez zmínky* (unprompted with probability `ai.auto_reply_chance`) or *Na každou zprávu* (every message, still limited by `ai.min_interval_secs`). |
 | `/aiconfig provider [name]` | Bot owner only. Switches the AI provider for every server (without a name lists the providers). |
 | `/play <track>` | Plays a URL (YouTube, SoundCloud, … anything yt-dlp knows) or the first YouTube search result in your voice channel, or adds it to the queue. |
 | `/queue` | The track playing and the next ones. |

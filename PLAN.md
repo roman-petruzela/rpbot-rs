@@ -88,7 +88,12 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] `scripts/deploy.sh` (z PC přes ssh) a `scripts/update.sh` (na telefonu stáhne poslední release)
 - [x] Návod v README: instalace jako služba na obecném Linuxu (systemd i OpenRC), poznámka o suspendu
  
-## Fáze 8 – Parita a 1.0.0 → v1.0.0
+## Fáze 8 – Bugfixing → v0.9.0
+- [x] `/voice lock|deny` nefungovalo v chatu voice místnosti (allowlist kanálů) → kategorie `room` je vyjmuta
+- [x] `/aiconfig channel add`: režim odpovídání jen na zmínku / občas / na každou zprávu (migrace 0007)
+- [ ] Další chyby z testování
+
+## Fáze 9 – Parita a 1.0.0 → v1.0.0
 - [ ] Projít všechny cogs Python bota a ověřit, že nic nechybí
 - [ ] Revize chyb, logů, výkonu (paměť na telefonu), dokumentace
 - [ ] Release **v1.0.0**
