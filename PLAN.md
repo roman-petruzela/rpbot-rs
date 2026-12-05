@@ -91,6 +91,7 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 ## Fáze 8 – Bugfixing → v0.9.0
 - [x] `/voice lock|deny` nefungovalo v chatu voice místnosti (allowlist kanálů) → kategorie `room` je vyjmuta
 - [x] `/aiconfig channel add`: režim odpovídání jen na zmínku / občas / na každou zprávu (migrace 0007)
+- [x] Hudba: YouTube stream vracel 403 (URL se aktivuje až 2–4 s po vytvoření) → `RetryYtdl` zkusí znovu
 - [ ] Další chyby z testování
 
 ## Fáze 9 – Parita a 1.0.0 → v1.0.0
