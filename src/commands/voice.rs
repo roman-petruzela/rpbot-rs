@@ -98,8 +98,10 @@ async fn voicerooms_off(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Správa tvé dočasné voice místnosti.
+// `room` exempts it from the channel allowlist: the owner types it in the room's own text chat.
 #[poise::command(
     slash_command,
+    category = "room",
     guild_only,
     required_bot_permissions = "MANAGE_ROLES",
     subcommands("voice_lock", "voice_deny"),

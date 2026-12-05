@@ -298,21 +298,25 @@ fn startup_message(version: &str, unclean_exit: Option<&[String]>) -> String {
     text
 }
 
-/// Channel allowlist: outside DMs, commands other than admin ones only run in the guild's
-/// allowed channels. An empty list allows every channel.
+/// Channel allowlist: outside DMs, commands other than admin ones (and `/voice`, used in the
+/// voice room's own chat) only run in the guild's allowed channels. An empty list allows every channel.
 async fn channel_allowed(ctx: Context<'_>) -> Result<bool, Error> {
     let Some(guild_id) = ctx.guild_id() else {
         return Ok(true);
     };
     // Subcommands inherit the category of their parent (e.g. `/channel add`).
-    let admin = std::iter::once(ctx.command())
+    let exempt = std::iter::once(ctx.command())
         .chain(ctx.parent_commands().iter().copied())
-        .any(|command| command.category.as_deref() == Some("admin"));
-    if admin {
+        .any(|command| command.category.as_deref().is_some_and(is_exempt_category));
+    if exempt {
         return Ok(true);
     }
     let allowed = channels::list(&ctx.data().pool, guild_id.get() as i64).await?;
     Ok(is_allowed(&allowed, ctx.channel_id().get() as i64))
+}
+
+fn is_exempt_category(category: &str) -> bool {
+    matches!(category, "admin" | "room")
 }
 
 fn is_allowed(allowed: &[i64], channel_id: i64) -> bool {
@@ -392,6 +396,13 @@ mod tests {
         assert!(is_allowed(&[1, 2], 2));
         assert!(!is_allowed(&[1, 2], 3));
         assert_eq!(channel_mentions(&[1, 2]), "<#1>, <#2>");
+    }
+
+    #[test]
+    fn admin_and_room_commands_skip_the_allowlist() {
+        assert!(is_exempt_category("admin"));
+        assert!(is_exempt_category("room"));
+        assert!(!is_exempt_category("music"));
     }
 
     #[test]
