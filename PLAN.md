@@ -96,6 +96,10 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] Další chyby z testování (žádné další nenalezeny)
 
 ## Fáze 9 – Parita a 1.0.0 → v1.0.0
-- [ ] Projít všechny cogs Python bota a ověřit, že nic nechybí
-- [ ] Revize chyb, logů, výkonu (paměť na telefonu), dokumentace
+- [x] Projít všechny cogs Python bota a ověřit, že nic nechybí (vědomě vynecháno: ladicí `!join` –
+      `/play` se připojí sám, `!music` – stav hudby ukazují `/nowplaying` a `/queue`, `!test` – `/ping`)
+- [x] Revize chyb a výkonu: v produkčním kódu žádný `unwrap`/`expect`/`panic!`, jen nutné intents
+      (`MESSAGE_CONTENT` jen s AI), `config.example.toml` odpovídá `src/config.rs`
+- [ ] Změřit paměť (RSS) na telefonu a případně omezit cache
+- [x] Revize dokumentace (README, ARCHITECTURE): příkazy, config a reply mode sedí s kódem
 - [ ] Release **v1.0.0**
