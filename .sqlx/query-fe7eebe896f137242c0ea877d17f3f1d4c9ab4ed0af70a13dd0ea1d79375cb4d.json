@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT channel_id, auto_reply AS \"auto_reply: bool\"\n           FROM ai_channels WHERE guild_id = ? ORDER BY channel_id",
+  "query": "SELECT channel_id, reply_mode\n           FROM ai_channels WHERE guild_id = ? ORDER BY channel_id",
   "describe": {
     "columns": [
       {
@@ -15,13 +15,13 @@
         }
       },
       {
-        "name": "auto_reply: bool",
+        "name": "reply_mode",
         "ordinal": 1,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "ai_channels",
-            "name": "auto_reply"
+            "name": "reply_mode"
           }
         }
       }
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "a35e4667e95c857bbba7f8514453e31a56dba607dbaf8985adc0e6823db4528d"
+  "hash": "fe7eebe896f137242c0ea877d17f3f1d4c9ab4ed0af70a13dd0ea1d79375cb4d"
 }
