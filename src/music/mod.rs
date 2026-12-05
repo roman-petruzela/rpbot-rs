@@ -19,7 +19,10 @@ use async_trait::async_trait;
 use poise::serenity_prelude::{
     self as serenity, ChannelId, GuildId, Mentionable, UserId, VoiceState,
 };
-use songbird::input::{File, YoutubeDl};
+use songbird::input::core::io::MediaSource;
+use songbird::input::{
+    AudioStream, AudioStreamError, AuxMetadata, Compose, File, Input, YoutubeDl,
+};
 use songbird::tracks::{PlayMode, TrackHandle};
 use songbird::{Event, EventContext, EventHandler, Songbird, TrackEvent};
 use sqlx::SqlitePool;
@@ -182,8 +185,8 @@ impl Music {
         };
         self.cancel_timer(guild, Timer::Idle);
         // The stream URL is looked up now: yt-dlp runs again when the track starts.
-        let input = self.ytdl(&track.source, false);
-        let handle = call.lock().await.play_only_input(input.into());
+        let input = Input::Lazy(Box::new(RetryYtdl(self.ytdl(&track.source, false))));
+        let handle = call.lock().await.play_only_input(input);
         self.current_map().insert(guild, (track.id, handle.clone()));
         let end = TrackEnd {
             music: self.clone(),
@@ -483,6 +486,48 @@ struct TrackEnd {
     track: Track,
 }
 
+/// `YoutubeDl` that retries a stream URL answered with 403: YouTube rejects a fresh URL for
+/// the first seconds after yt-dlp has made it.
+struct RetryYtdl(YoutubeDl<'static>);
+
+/// Fresh URLs worked after 2-4 s in practice.
+const STREAM_ATTEMPTS: u32 = 6;
+const STREAM_RETRY_DELAY: Duration = Duration::from_secs(1);
+
+#[async_trait]
+impl Compose for RetryYtdl {
+    fn create(&mut self) -> Result<AudioStream<Box<dyn MediaSource>>, AudioStreamError> {
+        Err(AudioStreamError::Unsupported)
+    }
+
+    async fn create_async(
+        &mut self,
+    ) -> Result<AudioStream<Box<dyn MediaSource>>, AudioStreamError> {
+        let result = self.0.query(1).await?.swap_remove(0);
+        let mut attempt = 1;
+        loop {
+            match self.0.get_stream(&result).await {
+                Err(AudioStreamError::Fail(err))
+                    if attempt < STREAM_ATTEMPTS && err.to_string().contains("403") =>
+                {
+                    tracing::debug!(attempt, "stream URL not ready yet (403), retrying");
+                    tokio::time::sleep(STREAM_RETRY_DELAY).await;
+                    attempt += 1;
+                }
+                other => return other,
+            }
+        }
+    }
+
+    fn should_create_async(&self) -> bool {
+        true
+    }
+
+    async fn aux_metadata(&mut self) -> Result<AuxMetadata, AudioStreamError> {
+        self.0.aux_metadata().await
+    }
+}
+
 #[async_trait]
 impl EventHandler for TrackEnd {
     async fn act(&self, ctx: &EventContext<'_>) -> Option<Event> {
@@ -502,6 +547,7 @@ impl EventHandler for TrackEnd {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     fn state(user: u64, channel: Option<u64>) -> VoiceState {
