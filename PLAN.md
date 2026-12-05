@@ -93,7 +93,7 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] `/aiconfig channel add`: režim odpovídání jen na zmínku / občas / na každou zprávu (migrace 0007)
 - [x] Hudba: YouTube stream vracel 403 (URL se aktivuje až 2–4 s po vytvoření) → `RetryYtdl` zkusí znovu
 - [x] `/gragas_jumpscare` přejmenováno na `/jumpscare`
-- [ ] Další chyby z testování
+- [x] Další chyby z testování (žádné další nenalezeny)
 
 ## Fáze 9 – Parita a 1.0.0 → v1.0.0
 - [ ] Projít všechny cogs Python bota a ověřit, že nic nechybí
