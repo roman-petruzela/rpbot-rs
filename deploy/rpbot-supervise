@@ -1,0 +1,36 @@
+#!/bin/sh
+# Restart loop for OpenRC, whose supervise-daemon restarts even after a clean exit.
+# Exit code 0 (/shutdown) stops for good; 75 (/restart), 1 and crashes start the bot again.
+set -u
+
+BIN=/usr/local/bin/rpbot
+ENV_FILE=/etc/rpbot/rpbot.env
+
+export RPBOT_CONFIG=/etc/rpbot/config.toml HOME=/var/lib/rpbot
+if [ -f "$ENV_FILE" ]; then
+    set -a
+    . "$ENV_FILE"
+    set +a
+fi
+
+child=
+stopping=0
+trap 'stopping=1; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null' TERM INT
+
+while [ "$stopping" = 0 ]; do
+    "$BIN" &
+    child=$!
+    wait "$child"
+    code=$?
+    if [ "$stopping" = 1 ]; then
+        # the trap interrupted the first wait; collect the real exit
+        wait "$child" 2>/dev/null
+        exit 0
+    fi
+    child=
+    [ "$code" = 0 ] && exit 0
+    echo "rpbot exited with code $code, restarting in 5 s" >&2
+    sleep 5 &
+    wait $!
+done
+exit 0

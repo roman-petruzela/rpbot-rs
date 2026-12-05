@@ -1,0 +1,29 @@
+[Unit]
+Description=rpbot Discord bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=rpbot
+Group=rpbot
+# data/ (database, backups) lives here, relative to the working directory
+WorkingDirectory=/var/lib/rpbot
+StateDirectory=rpbot
+LogsDirectory=rpbot
+Environment=RPBOT_CONFIG=/etc/rpbot/config.toml HOME=/var/lib/rpbot
+# DISCORD_TOKEN and AI API keys
+EnvironmentFile=/etc/rpbot/rpbot.env
+ExecStart=/usr/local/bin/rpbot
+# Exit code 0 (/shutdown) stays stopped; 75 (/restart), 1 and crashes restart the bot.
+Restart=on-failure
+RestartForceExitStatus=75
+RestartSec=5
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
