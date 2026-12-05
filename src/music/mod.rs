@@ -10,6 +10,7 @@
 //! the bot shuts down, so after a restart it rejoins and plays the interrupted track again.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -18,7 +19,7 @@ use async_trait::async_trait;
 use poise::serenity_prelude::{
     self as serenity, ChannelId, GuildId, Mentionable, UserId, VoiceState,
 };
-use songbird::input::YoutubeDl;
+use songbird::input::{File, YoutubeDl};
 use songbird::tracks::{PlayMode, TrackHandle};
 use songbird::{Event, EventContext, EventHandler, Songbird, TrackEvent};
 use sqlx::SqlitePool;
@@ -26,6 +27,9 @@ use tokio::task::AbortHandle;
 
 use crate::config::MusicConfig;
 use crate::db::music::{self as db, Session, Track};
+
+/// Longest sound `/gragas_jumpscare` waits for before leaving.
+const JUMPSCARE_MAX: Duration = Duration::from_secs(30);
 
 /// How long yt-dlp may take to find a track.
 const FIND_TIMEOUT: Duration = Duration::from_secs(60);
@@ -391,6 +395,37 @@ impl Music {
             .await;
         let text = ChannelId::new(session.text_channel_id as u64);
         self.start(guild.id, voice, text).await
+    }
+
+    /// Joins `channel`, plays `sound` once and leaves. The caller checks the bot is not in a
+    /// voice channel of the guild yet (music would be cut off).
+    pub async fn jumpscare(
+        &self,
+        guild: GuildId,
+        channel: ChannelId,
+        sound: PathBuf,
+    ) -> Result<()> {
+        let call = match self.0.songbird.join(guild, channel).await {
+            Ok(call) => call,
+            Err(err) => {
+                self.leave(guild).await;
+                return Err(anyhow!(err).context("cannot join the voice channel"));
+            }
+        };
+        let handle = call.lock().await.play_only_input(File::new(sound).into());
+        // shortcut: polls the track state instead of an end event; fine for a few seconds of sound.
+        let _ = tokio::time::timeout(JUMPSCARE_MAX, async {
+            while handle
+                .get_info()
+                .await
+                .is_ok_and(|state| !state.playing.is_done())
+            {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+        })
+        .await;
+        self.leave(guild).await;
+        Ok(())
     }
 
     async fn leave(&self, guild: GuildId) {

@@ -35,6 +35,8 @@ pub struct MusicConfig {
     pub alone_disconnect_secs: u64,
     /// Maximum number of tracks in a guild's queue.
     pub max_queue: u32,
+    /// Sound played by `/gragas_jumpscare`; the command is unavailable when unset.
+    pub jumpscare_sound: Option<PathBuf>,
 }
 
 impl Default for MusicConfig {
@@ -45,6 +47,7 @@ impl Default for MusicConfig {
             idle_disconnect_secs: 600,
             alone_disconnect_secs: 60,
             max_queue: 100,
+            jumpscare_sound: None,
         }
     }
 }

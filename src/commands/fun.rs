@@ -1,10 +1,52 @@
-//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`.
+//! Fun commands: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/gragas_jumpscare`.
 
 use poise::CreateReply;
 use poise::serenity_prelude::{self as serenity, Mentionable};
 
 use crate::bot::{Context, Error};
 use crate::db;
+
+/// Přehraje Gragas zvuk členovi ve voice kanálu.
+#[poise::command(slash_command, guild_only)]
+pub async fn gragas_jumpscare(
+    ctx: Context<'_>,
+    #[rename = "člen"]
+    #[description = "Komu ho přehrát"]
+    member: serenity::Member,
+) -> Result<(), Error> {
+    let music = &ctx.data().music;
+    let Some(sound) = music.config().jumpscare_sound.clone() else {
+        return super::reply(ctx, "Zvuk není na tomto botovi nastavený.").await;
+    };
+    let channel = ctx
+        .guild()
+        .and_then(|guild| guild.voice_states.get(&member.user.id)?.channel_id);
+    let Some(channel) = channel else {
+        let text = format!("**{}** není ve voice kanálu.", member.display_name());
+        return super::reply(ctx, &text).await;
+    };
+    if music.songbird().get(member.guild_id).is_some() {
+        return super::reply(ctx, "Už jsem ve voice kanálu, zkus to později.").await;
+    }
+    if let Some(problem) = super::music::voice_permission_problem(ctx, channel) {
+        return super::reply(ctx, problem).await;
+    }
+    if !tokio::fs::try_exists(&sound).await.unwrap_or(false) {
+        tracing::warn!(path = %sound.display(), "jumpscare sound not found");
+        return super::reply(ctx, "Zvukový soubor chybí, dej vědět vlastníkovi bota.").await;
+    }
+    // Joining and playing take longer than Discord's 3 s reply deadline.
+    ctx.defer_ephemeral().await?;
+    if let Err(err) = music.jumpscare(member.guild_id, channel, sound).await {
+        tracing::warn!(guild = %member.guild_id, %channel, "jumpscare failed: {err:#}");
+        return super::reply(ctx, "Do toho voice kanálu se nepodařilo připojit.").await;
+    }
+    super::reply(
+        ctx,
+        &format!("Gragas navštívil **{}**.", member.display_name()),
+    )
+    .await
+}
 
 /// Změří ti ho.
 #[poise::command(slash_command)]

@@ -238,15 +238,18 @@ fn user_channel(ctx: Context<'_>) -> Option<ChannelId> {
 }
 
 /// Why the bot cannot play in `channel`; `None` when it can (or the cache does not know).
-fn voice_permission_problem(ctx: Context<'_>, channel: ChannelId) -> Option<&'static str> {
+pub(super) fn voice_permission_problem(
+    ctx: Context<'_>,
+    channel: ChannelId,
+) -> Option<&'static str> {
     let bot = ctx.cache().current_user().id;
     let guild = ctx.guild()?;
     let permissions =
         guild.user_permissions_in(guild.channels.get(&channel)?, guild.members.get(&bot)?);
     if !permissions.connect() {
-        Some("Nemám oprávnění připojit se do tvého voice kanálu.")
+        Some("Nemám oprávnění připojit se do toho voice kanálu.")
     } else if !permissions.speak() {
-        Some("Nemám oprávnění mluvit ve tvém voice kanálu.")
+        Some("Nemám oprávnění mluvit v tom voice kanálu.")
     } else {
         None
     }
