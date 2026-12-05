@@ -16,13 +16,12 @@ serenity and handles slash commands via poise. Target platform: low-power Linux 
 | `bot.rs` | poise framework, shared `Data`, command registration, global error handler, channel allowlist check, signal handling and shutdown |
 | `events.rs` | poise event handler: routes gateway events (member joined, voice state changed, guild available, message) |
 | `ai/` | AI chat: `AiProvider` trait with `gemini`, `anthropic`, `openai` (HTTP via reqwest), `Ai` (model fallback, retries, timeout, per-channel rate limit), `prompt` (prompt text, splitting answers), `chat` (answering messages, channel access, history) |
+| `music/` | Music playback with songbird: `Music` (queue playback, track end handling, disconnect timers, resume after restart, `/gragas_jumpscare` sound), `leave_all` on shutdown |
 | `voice_rooms.rs` | Temporary voice rooms: creating, deleting empty ones, clean-up when a guild becomes available |
 | `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
-| `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`) – the only place with SQL |
+| `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`, `music`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`; `ai`: `/ai`, `/aiconfig`) |
-
-Planned (see `PLAN.md`): `music/` (songbird + yt-dlp).
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/gragas_jumpscare`; `ai`: `/ai`, `/aiconfig`; `music`: `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`) |
 
 ## Configuration and data
 
@@ -40,13 +39,13 @@ which is not crash-safe and cannot hold per-guild data.
 ## Database
 
 - **sqlx + SQLite** (bundled, statically linked). Tables: `guild_settings`, `allowed_channels`,
-  `temp_voice_channels`, `ai_channels`, `quotes` (per guild), `eight_ball_answers` and `bot_settings` (shared). Discord IDs are `INTEGER` (i64), tables are `STRICT`.
+  `temp_voice_channels`, `ai_channels`, `quotes`, `music_queue`, `music_sessions` (per guild), `eight_ball_answers` and `bot_settings` (shared). Discord IDs are `INTEGER` (i64), tables are `STRICT`.
 - **Migrations** live in `migrations/`, are embedded into the binary by `sqlx::migrate!()` and applied on
   every start before the bot connects. sqlx records each applied migration with a checksum in
   `_sqlx_migrations`, so every migration runs exactly once and a released migration must never be edited.
   `0002` dropped the rules columns once rules became ordinary `/embed` messages, `0003` added
   `temp_voice_channels`, `0004` seeds default 8ball answers, `0005` adds the AI switch, AI channels and the
-  bot-wide AI provider. The music queue (phase 6) gets its own migration.
+  bot-wide AI provider, `0006` the music queue and sessions.
 - **Pool**: up to 4 connections, created in `main`, shared through `Data`, closed after the bot
   disconnects (waits for running queries and checkpoints the WAL).
 - **Pragmas**: WAL journal (readers never block the writer, crash-safe), `synchronous=NORMAL`
@@ -70,7 +69,7 @@ which is not crash-safe and cannot hold per-guild data.
 4. Open the database and apply migrations. With `import-legacy` the import runs now and the process
    exits without connecting to Discord (no token needed).
 5. Build the poise framework and connect to the gateway with only the intents in use: `GUILDS`,
-   `GUILD_MEMBERS` (privileged, auto-role) and `GUILD_VOICE_STATES` (voice rooms); with an AI provider
+   `GUILD_MEMBERS` (privileged, auto-role) and `GUILD_VOICE_STATES` (voice rooms, music); with an AI provider
    configured also `GUILD_MESSAGES` and `MESSAGE_CONTENT` (privileged). A missing AI API key variable
    stops the start here.
 6. Before connecting, `main` checks and recreates the run marker `logs/rpbot.running`
@@ -145,6 +144,34 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
   to the message. Mentions never ping, the model could be asked to write `@everyone`. Failures go to the
   guild's log channel; someone who asked directly also gets a short apology, an unprompted reply stays silent.
 
+## Music
+
+- **Stack**: songbird 0.6 (Discord voice incl. the mandatory DAVE end-to-end encryption, pure Rust via
+  `davey`/openmls), registered on the serenity client. yt-dlp (external program) finds the stream, songbird
+  downloads it over HTTP and symphonia demuxes it (WebM, MP4, Ogg, MP3). Opus from YouTube is passed
+  through without re-encoding; there is no ffmpeg process. libopus (C) is built from source and linked
+  statically (`opus2` feature `bundled`, needs `cmake`).
+- **Queue in SQLite**: `music_queue` holds the page URL, title and requester; the lowest id of a guild is the
+  track playing. Only the page URL is stored, the stream URL expires, so yt-dlp runs again right before a
+  track starts. `music_sessions` holds the voice channel and the text channel for announcements.
+- **Playback**: `/play` resolves the title with yt-dlp, appends the track and, when nothing plays, joins and
+  calls `play_next`, which plays the head of the queue. songbird's `TrackEnd` event (finished or failed)
+  removes the track and plays the next. In memory there is only the current track (queue id + handle) per
+  guild. `/skip` and `/stop` take the current track away first and advance the queue themselves, so the end
+  event of a stopped track is ignored and the queue never moves twice. An end event arriving after the bot
+  left (shutdown, kicked) is ignored as well, so the interrupted track stays queued.
+- **Control**: anyone may `/play`, `/queue`, `/nowplaying`; `/pause`, `/resume`, `/skip`, `/stop` only
+  members in the bot's voice channel (the Python bot let anyone stop the music from outside).
+- **Leaving**: an empty queue starts the `Idle` timer (`idle_disconnect_secs`), a channel without people
+  the `Alone` timer (`alone_disconnect_secs`, updated on every `VoiceStateUpdate`). When a timer fires it
+  checks the situation again, announces, removes the session (the queue stays) and leaves. A temporary voice
+  room then becomes empty and is deleted by `voice_rooms`.
+- **Restart**: on shutdown the bot leaves every voice channel, keeping queues and sessions. On `GuildCreate`
+  a stored session with people still in its channel is resumed from the start of the interrupted track;
+  otherwise the session is forgotten and the queue waits for the next `/play`.
+- **`/gragas_jumpscare`**: joins the member's channel, plays `music.jumpscare_sound` and leaves; refused
+  while the bot is in a voice channel of the guild. The sound is not in the repository (third-party asset).
+
 ## Discord log channel
 
 `guild_log::send` reads the guild's `log_channel_id` and posts in a spawned task, so commands never wait
@@ -160,7 +187,8 @@ bot-wide error (gateway, database) would leak into every server's channel.
 
 - **SIGTERM / SIGINT**: a background task waits for the signal and calls `shard_manager.shutdown_all()`;
   `client.start()` then returns, `main` closes the database pool and dropping the log guard flushes the log file.
-  Later phases hook voice disconnect and state saving in here.
+  Before that, the bot leaves its voice channels (`music::leave_all`, also for `/restart`, `/shutdown`);
+  all other state is already in SQLite.
 - **Panic in a command**: `panic = "unwind"` plus poise's panic handling keeps the bot running;
   the panic hook still writes a crash log.
 - **`/shutdown`, `/restart`**: owner-only; reply, log (awaited), then the same `shutdown_all()` path as a
@@ -212,4 +240,8 @@ bot-wide error (gateway, database) would leak into every server's channel.
 | AI provider bot-wide, owner-only | The owner pays for the API keys; admins only switch AI on/off and pick channels | Provider per server chosen by its admins |
 | Message Content intent only with AI configured | Bots without AI need no extra portal switch | Always on (like `GUILD_MEMBERS`) |
 | `/ai` and `/aiconfig` as two commands | Discord sets visibility per top-level command; `/ai` is for everyone, `/aiconfig` for admins | `/ai ask` under an admin-only `/ai` |
+| songbird 0.6 for voice | Official serenity voice library with DAVE support, no ffmpeg needed | lavalink (separate Java server), ffmpeg pipeline (Python bot) |
+| Music queue in SQLite, own playback loop | One source of truth that survives crashes and restarts | songbird `builtin-queue` mirrored to the database (two states to keep in sync), JSON file (Python bot) |
+| Resume music after a restart | `/restart` or a crash does not end the party; only when people are still in the channel | Keep only the queue (Python bot) |
+| libopus built from source | Same static build locally, in CI and on Alpine | System libopus (static library not packaged everywhere) |
 | Native ARM build in Alpine | Real musl toolchain, static binary, no cross-compilation setup | `cross`, `cargo-zigbuild` |

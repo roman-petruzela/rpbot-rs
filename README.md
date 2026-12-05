@@ -20,6 +20,8 @@ Currently implemented:
 - Fun commands: `/pero`, `/mince`, `/random`, `/8ball` (default answers included) and quotes per server
 - AI chat (Gemini, Anthropic, any OpenAI-compatible API incl. Ollama): answers mentions, replies and
   `/ai`, optionally joins conversations in chosen channels; uses the recent channel history as context
+- Music from YouTube and other sites (via yt-dlp): queue per server that survives a restart, the bot
+  leaves when the queue is empty or nobody listens; `/gragas_jumpscare` plays a sound to a member
 - Czech, ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
@@ -34,9 +36,11 @@ Currently implemented:
   it, and without it the bot cannot connect ("Disallowed intents").
 - Invite the bot with the `bot` and `applications.commands` scopes and the permissions View Channels,
   Send Messages, Embed Links, Attach Files, Manage Roles (auto-role, `/roleall`, `/voice`; the bot's role
-  must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms).
+  must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms), Speak (music).
 - Only with AI configured: enable **Message Content Intent** as well (also needed to read the channel
   history), and give the bot Read Message History.
+- For music: [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a JavaScript runtime it can use for
+  YouTube (e.g. deno), e.g. `apk add yt-dlp deno` on Alpine / postmarketOS. No ffmpeg is needed.
 - To build from source: Rust (stable, 1.94+), a C compiler and `cmake` (libopus is built from source).
 
 ## Installation
@@ -78,6 +82,9 @@ cargo build --release
   `kind` (`gemini`, `anthropic`, `openai`), `model`, `fallback_models`, `api_key_env` (name of the
   environment variable with the key), optional `base_url` (e.g. `http://localhost:11434/v1` for Ollama),
   `temperature`, `max_output_tokens`. Without providers AI is off. See `config.example.toml`.
+- `[music]` – `yt_dlp` (program), `yt_dlp_args` (extra arguments, e.g. cookies), `idle_disconnect_secs`
+  (default 600), `alone_disconnect_secs` (default 60), `max_queue` (default 100) and `jumpscare_sound`
+  (sound file for `/gragas_jumpscare`, not shipped with the bot; without it the command is unavailable).
 
 ## Commands
 
@@ -105,9 +112,15 @@ cargo build --release
 | `/aiconfig status\|on\|off` | AI in this server (off by default), active provider and model, AI channels. |
 | `/aiconfig channel add <channel> [auto]\|remove <channel>` | Channels where AI answers (empty list = all). With `auto` the bot sometimes joins the conversation unprompted (`ai.auto_reply_chance`). |
 | `/aiconfig provider [name]` | Bot owner only. Switches the AI provider for every server (without a name lists the providers). |
+| `/play <track>` | Plays a URL (YouTube, SoundCloud, … anything yt-dlp knows) or the first YouTube search result in your voice channel, or adds it to the queue. |
+| `/queue` | The track playing and the next ones. |
+| `/nowplaying` | Current track, who added it, position, tracks left. |
+| `/pause`, `/resume`, `/skip` | Control playback; only for members in the bot's voice channel. |
+| `/stop` | Stops playback, clears the queue and leaves; only for members in the bot's voice channel. |
+| `/gragas_jumpscare <member>` | Joins the member's voice channel, plays `music.jumpscare_sound` and leaves (not while music plays). |
 | `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
 
-All commands except `/ping`, `/status`, `/voice`, `/ai` and the fun commands require the Administrator permission (Discord hides them from
+All commands except `/ping`, `/status`, `/voice`, `/ai`, the music and the fun commands require the Administrator permission (Discord hides them from
 other members); `/backup`, `/restart`, `/shutdown` and `/aiconfig provider` additionally only work for the bot owner.
 Replies to admin commands are only visible to the person who used them.
 
