@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+# OpenRC service. The wrapper decides whether to restart (see rpbot-supervise).
+
+name="rpbot"
+description="rpbot Discord bot"
+command="/usr/local/bin/rpbot-supervise"
+command_user="rpbot:rpbot"
+command_background=true
+pidfile="/run/rpbot.pid"
+directory="/var/lib/rpbot"
+output_log="/var/log/rpbot/stdout.log"
+error_log="/var/log/rpbot/stderr.log"
+retry="TERM/30/KILL/5"
+
+depend() {
+    need net
+    after firewall
+}
+
+start_pre() {
+    checkpath --directory --owner rpbot:rpbot --mode 0750 /var/lib/rpbot /var/log/rpbot
+}
