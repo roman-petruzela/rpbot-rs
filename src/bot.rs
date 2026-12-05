@@ -47,6 +47,7 @@ pub enum Shutdown {
 /// Disconnects the bot like a shutdown signal; `run` then returns `restart` as the result.
 pub async fn shut_down(ctx: Context<'_>, restart: bool) {
     RESTART_REQUESTED.store(restart, Ordering::Relaxed);
+    crate::music::leave_all(ctx.data().music.songbird()).await;
     ctx.framework().shard_manager().shutdown_all().await;
 }
 
@@ -151,7 +152,7 @@ pub async fn run(
     }
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
-        .register_songbird_with(songbird)
+        .register_songbird_with(songbird.clone())
         .await
         .context("cannot create Discord client")?;
 
@@ -159,6 +160,7 @@ pub async fn run(
     tokio::spawn(async move {
         wait_for_shutdown_signal().await;
         tracing::info!("shutdown signal received, disconnecting");
+        crate::music::leave_all(&songbird).await;
         shard_manager.shutdown_all().await;
     });
 

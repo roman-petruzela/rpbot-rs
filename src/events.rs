@@ -15,10 +15,14 @@ pub async fn handle(
         FullEvent::GuildMemberAddition { new_member } => auto_role(framework, new_member).await,
         FullEvent::VoiceStateUpdate { old, new } => {
             let ctx = framework.serenity_context;
+            framework.user_data.music.voice_state_update(new).await;
             voice_rooms::voice_state_update(ctx, framework.user_data, old.as_ref(), new).await
         }
         FullEvent::GuildCreate { guild, .. } => {
             let ctx = framework.serenity_context;
+            if let Err(err) = framework.user_data.music.guild_available(guild).await {
+                tracing::warn!(guild = %guild.id, "cannot resume music: {err:#}");
+            }
             voice_rooms::guild_available(ctx, framework.user_data, guild).await
         }
         FullEvent::Message { new_message } => {
