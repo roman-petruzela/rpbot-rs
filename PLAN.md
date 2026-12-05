@@ -81,12 +81,12 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] `/gragas_jumpscare` (zvuk z `music.jumpscare_sound`, není v repu; odmítne, když hraje hudba)
 
 ## Fáze 7 – Deploy → v0.8.0
-- [ ] Service soubory pro OpenRC i systemd (vlastní uživatel `rpbot`, automatický restart, data v
+- [x] Service soubory pro OpenRC i systemd (vlastní uživatel `rpbot`, automatický restart, data v
       `/var/lib/rpbot`, logy v `/var/log/rpbot`)
-- [ ] Exit kódy: 0 = nerestartovat, 75 (`/restart`) a 1 = restartovat. systemd `Restart=on-failure`;
-      ověřit chování OpenRC `supervise-daemon` (restartuje možná i po 0 → `/shutdown` by nefungoval)
-- [ ] `scripts/deploy.sh` (z PC přes ssh) a `scripts/update.sh` (na telefonu stáhne poslední release)
-- [ ] Návod v README: instalace na postmarketOS (`apk add yt-dlp ffmpeg opus`, vypnutí suspendu)
+- [x] Exit kódy: 0 = nerestartovat, 75 (`/restart`) a 1 = restartovat. systemd `Restart=on-failure`;
+      OpenRC `supervise-daemon` restartuje i po 0 → služba spouští wrapper `rpbot-supervise` (smyčka podle exit kódu)
+- [x] `scripts/deploy.sh` (z PC přes ssh) a `scripts/update.sh` (na telefonu stáhne poslední release)
+- [x] Návod v README: instalace jako služba na obecném Linuxu (systemd i OpenRC), poznámka o suspendu
  
 ## Fáze 8 – Parita a 1.0.0 → v1.0.0
 - [ ] Projít všechny cogs Python bota a ověřit, že nic nechybí

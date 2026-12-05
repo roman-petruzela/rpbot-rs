@@ -1,8 +1,8 @@
 # rpbot-rs
 
 A general-purpose, self-hosted Discord bot, a Rust rewrite of the original Python `rpbot` (discord.py).
-It is built to run 24/7 on low-power Linux devices (e.g. an old phone with postmarketOS or a
-single-board computer) as a single static binary with low memory and CPU usage.
+It is built to run 24/7 on any Linux machine, including low-power ones (a single-board computer, an old
+phone), as a single binary with low memory and CPU usage.
 All server-specific settings are stored per server, so one instance can serve several servers.
 
 > Work in progress. Feature parity with the Python bot is the goal of version 1.0.0 – see [PLAN.md](PLAN.md).
@@ -40,14 +40,14 @@ Currently implemented:
 - Only with AI configured: enable **Message Content Intent** as well (also needed to read the channel
   history), and give the bot Read Message History.
 - For music: [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a JavaScript runtime it can use for
-  YouTube (e.g. deno), e.g. `apk add yt-dlp deno` on Alpine / postmarketOS. No ffmpeg is needed.
+  YouTube (e.g. deno), e.g. `apk add yt-dlp deno` on Alpine or `pacman -S yt-dlp deno` on Arch. No ffmpeg is needed.
 - To build from source: Rust (stable, 1.94+), a C compiler and `cmake` (libopus is built from source).
 
 ## Installation
 
 Download the archive for your platform from [Releases](https://github.com/roman-petruzela/rpbot-rs/releases):
 
-- `aarch64-unknown-linux-musl` – static binary for ARM64 Linux (postmarketOS, Alpine, Raspberry Pi OS, …)
+- `aarch64-unknown-linux-musl` – static binary for ARM64 Linux (Alpine, Raspberry Pi OS, any ARM64 distribution)
 - `x86_64-unknown-linux-gnu` – regular x86_64 Linux
 
 ```bash
@@ -63,6 +63,58 @@ Or build from source:
 ```bash
 cargo build --release
 ./target/release/rpbot
+```
+
+### Running as a service
+
+For 24/7 operation run the bot as a service under its own user. The release archive contains the
+needed files in `deploy/`. Layout: binary `/usr/local/bin/rpbot`, config `/etc/rpbot/config.toml`, secrets
+`/etc/rpbot/rpbot.env`, data in `/var/lib/rpbot`, logs in `/var/log/rpbot`. Run as root, from the unpacked archive:
+
+```bash
+# user (Debian/Arch: useradd --system --home-dir /var/lib/rpbot --shell /usr/sbin/nologin rpbot)
+addgroup -S rpbot && adduser -S -D -H -h /var/lib/rpbot -s /sbin/nologin -G rpbot rpbot   # Alpine
+
+install -d -o rpbot -g rpbot /var/lib/rpbot /var/log/rpbot
+install -d /etc/rpbot
+install -m 755 rpbot /usr/local/bin/rpbot
+install -m 644 -o rpbot config.example.toml /etc/rpbot/config.toml   # set logging.dir = "/var/log/rpbot"
+install -m 600 -o rpbot deploy/rpbot.env.example /etc/rpbot/rpbot.env   # put DISCORD_TOKEN here
+```
+
+Then install the service for your init system.
+
+systemd:
+
+```bash
+install -m 644 deploy/rpbot.service /etc/systemd/system/rpbot.service
+systemctl daemon-reload && systemctl enable --now rpbot
+```
+
+OpenRC (Alpine, postmarketOS, Gentoo):
+
+```bash
+install -m 755 deploy/rpbot-supervise /usr/local/bin/rpbot-supervise
+install -m 755 deploy/rpbot.openrc /etc/init.d/rpbot
+rc-update add rpbot default && rc-service rpbot start
+```
+
+Exit codes: `/shutdown` exits with 0 and the bot stays stopped, `/restart` (75), errors and crashes
+start it again after 5 s. OpenRC's `supervise-daemon` would restart after `/shutdown` too, which is why
+`rpbot-supervise` exists.
+
+A device that sleeps (phone, laptop) must not suspend, otherwise the bot loses its connection.
+On postmarketOS disable the suspend / screen-off power management of the UI, or run a headless variant.
+
+### Updating
+
+On the machine, as root: `deploy/update.sh` (also `scripts/update.sh` in the repository) downloads the latest
+release, verifies its checksum, replaces the binary (the old one stays as `rpbot.prev`) and restarts the
+service. `--version vX.Y.Z` picks a release. From another computer, in a clone of the repository:
+
+```bash
+scripts/deploy.sh user@host                                # latest release (user needs sudo without password)
+scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and upload the binary
 ```
 
 ## Configuration

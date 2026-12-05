@@ -1,9 +1,9 @@
 # Architecture
 
 rpbot-rs is a single async Rust process (tokio) that connects to the Discord gateway via
-serenity and handles slash commands via poise. Target platform: low-power Linux devices
-(primarily aarch64 musl, e.g. a phone running postmarketOS), managed by a service manager
-(OpenRC / systemd). All server-specific data is keyed by guild, so one instance can serve several servers.
+serenity and handles slash commands via poise. Target platform: Linux (x86_64 glibc, aarch64 musl),
+from a server to a low-power device such as a Raspberry Pi or an old phone, managed by a service manager
+(systemd / OpenRC). All server-specific data is keyed by guild, so one instance can serve several servers.
 
 ## Modules
 
@@ -193,8 +193,8 @@ bot-wide error (gateway, database) would leak into every server's channel.
   the panic hook still writes a crash log.
 - **`/shutdown`, `/restart`**: owner-only; reply, log (awaited), then the same `shutdown_all()` path as a
   signal. `bot::run` returns `Shutdown::Stop` or `Shutdown::Restart`, `main` exits with 0 or 75
-  (`EX_TEMPFAIL`). The service manager restarts on non-zero codes (phase 7) – instead of the Python bot's
-  `os.execv`.
+  (`EX_TEMPFAIL`). The service manager restarts on non-zero codes – instead of the Python bot's
+  `os.execv`. See Deployment.
 - **Fatal error / process crash**: the process exits non-zero; the service manager restarts it.
 - **Unclean exit detection**: `logs/rpbot.running` is written on start and removed after a clean
   shutdown (exit 0 or 75). If it exists on the next start, the previous run crashed, was killed
@@ -210,6 +210,23 @@ bot-wide error (gateway, database) would leak into every server's channel.
 - Release (`.github/workflows/release.yml`), triggered by a `v*` tag:
   `x86_64-unknown-linux-gnu` on an Ubuntu runner, `aarch64-unknown-linux-musl` natively on an ARM
   runner inside Alpine (static binary). Release notes come from git-cliff (`cliff.toml`).
+
+## Deployment
+
+Files in `deploy/` (also in the release archive), installation steps are in the README.
+
+- Layout: binary `/usr/local/bin/rpbot`, config `/etc/rpbot/config.toml` (`RPBOT_CONFIG`), secrets
+  `/etc/rpbot/rpbot.env`, working directory and `data/` in `/var/lib/rpbot`, logs in `/var/log/rpbot`
+  (`logging.dir`), system user `rpbot`.
+- Exit codes: 0 = `/shutdown`, stay stopped; 75 = `/restart`; 1 and crashes = restart.
+- systemd (`rpbot.service`): `Restart=on-failure` does not restart after exit 0 and does after any other
+  code (`RestartForceExitStatus=75` documents the intent).
+- OpenRC (`rpbot.openrc`): `supervise-daemon` has no exit-code filter and would restart after `/shutdown`.
+  The service therefore runs `rpbot-supervise`, a small shell loop that exits on code 0, restarts after 5 s
+  otherwise and forwards SIGTERM / SIGINT to the bot. It also loads `rpbot.env`.
+- `scripts/update.sh` runs on the host: downloads the release for `uname -m`, verifies the `.sha256`, swaps the
+  binary atomically (`mv`, previous one kept as `rpbot.prev`) and restarts the service. `scripts/deploy.sh`
+  runs it over ssh from a PC (or uploads a locally built binary with `--local`).
 
 ## Key decisions
 
@@ -234,6 +251,7 @@ bot-wide error (gateway, database) would leak into every server's channel.
 | Rooms copy the trigger channel's overwrites | Respects private categories, admins control room permissions via the trigger | Fixed overwrites (Python bot, rooms visible to everyone) |
 | `GUILD_MEMBERS` intent always on | The join event needs it; `/roleall` needs the portal switch anyway | Config switch to run without auto-role |
 | Restart by exit code 75 | Process starts clean, the service manager stays in control | `exec` self (Python bot), restart loop inside the process |
+| OpenRC wrapper loop for exit codes | `/shutdown` has to stay stopped, `supervise-daemon` restarts after every exit | `supervise-daemon` alone (`/shutdown` would restart), plain `start-stop-daemon` (no restart after crash) |
 | Run marker file for unclean exits | Detects kills and power loss, not only panics | Comparing crash log times with the start time |
 | AI over plain HTTP (`reqwest`) | Three small JSON APIs; reuses serenity's HTTP stack | Provider SDK crates (immature, many dependencies) |
 | `AiProvider` as a trait object | Provider chosen by name from config at runtime, easy to add one | Enum over providers, generics |
