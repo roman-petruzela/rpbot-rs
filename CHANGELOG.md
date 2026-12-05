@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.7.0] - 2026-12-05
+
+### Features
+
+- **music:** Add /play, /queue, /nowplaying, /pause, /resume, /skip, /stop
+- **music:** Disconnect when idle or alone, resume queue after restart
+- **fun:** Add /gragas_jumpscare
+
+### Documentation
+
+- Document music
+
+### Build
+
+- **music:** Add songbird with bundled opus
+
 ## [0.6.0] - 2026-12-04
 
 ### Features
