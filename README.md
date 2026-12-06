@@ -22,7 +22,8 @@ Currently implemented:
   `/ai`, optionally joins conversations in chosen channels; uses the recent channel history as context
 - Music from YouTube and other sites (via yt-dlp): queue per server that survives a restart, the bot
   leaves when the queue is empty or nobody listens; `/jumpscare` plays a sound to a member
-- Czech, ephemeral error replies for every kind of command error
+- Czech and English, chosen per server with `/language`: replies, log messages and the command list in
+  Discord; ephemeral error replies for every kind of command error
 - SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
 - One-time import of data from the Python bot
 - Console logging plus daily rotated log files, crash logs on panic, a warning in the log channels
@@ -146,6 +147,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 | `/status` | Version, uptime, memory usage, latency, number of servers |
 | `/backup` | Bot owner only. Writes a database snapshot to `database.backup_dir` and replies with its name and size. The file is never sent to Discord (it holds data of every server). |
 | `/log [channel]` | Sets the server's log channel (default: the current one). It receives command usage, command errors, permission denials, admin actions and start-up/crash notices. |
+| `/language <cs\|en>` | Language of the bot's replies and log messages on this server. Until it is chosen, the server's Discord locale decides (Czech for `cs`, English otherwise); servers that already used the bot keep Czech. Command names and descriptions in the `/` menu follow each user's own Discord client language. |
 | `/channel add\|remove\|list` | Channel allowlist. When the list is not empty, commands other than admin ones only work in the listed channels. |
 | `/embed [channel] [image]` | Opens a form (title, text, colour `#RRGGBB`) and posts an embed message, e.g. server rules. The image is uploaded with the message. |
 | *Upravit embed* | Message context menu (right click → Apps). Edits an embed posted by the bot, keeping its image. |

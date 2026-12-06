@@ -103,3 +103,17 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] Změřit paměť (RSS) na telefonu a případně omezit cache
 - [x] Revize dokumentace (README, ARCHITECTURE): příkazy, config a reply mode sedí s kódem
 - [x] Release **v1.0.0**
+
+## Fáze 10 – Jazyk po serverech → v1.1.0
+- [x] `/language` (cs/en) per server, uložené v DB (migrace 0008); výchozí podle `preferred_locale` serveru
+- [x] Překladové soubory `locales/cs.toml`, `locales/en.toml`, klíče + `{placeholders}`, test shody klíčů
+- [x] Všechny odpovědi, chyby, texty do log kanálu a AI promptu přes překlad; popisy příkazů lokalizované pro Discord klienty (`locales/commands.en.toml`)
+
+## Fáze 11 – Rozdělené logy → v1.2.0
+- [ ] `/log kanál <typ> <kanál>` (typy: členové, zprávy, voice, role, příkazy, chyby); jeden příkaz, ne desítky
+- [ ] Události: připojení/odpojení člena, úprava/smazání zprávy, voice join/leave/move, vytvoření/změna/smazání role, použití příkazu
+- [ ] Omezená cache zpráv (stovky) kvůli textu smazaných zpráv; migrace pro kanály podle typu
+
+## Fáze 12 – Paměť AI → v1.3.0
+- [ ] Tabulka faktů per server + uživatel; AI sama vybírá fakta z rozhovorů a přidává je do promptu
+- [ ] Paměť uživatele se maže po odchodu ze serveru; `/ai zapomeň` pro vlastní data
