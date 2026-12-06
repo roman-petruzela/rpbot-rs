@@ -14,6 +14,7 @@ use poise::CreateReply;
 use poise::serenity_prelude as serenity;
 
 use crate::bot::{Context, Data, Error};
+use crate::i18n::{Lang, t};
 
 /// Every command the bot registers.
 pub fn all() -> Vec<poise::Command<Data, Error>> {
@@ -26,6 +27,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         admin::roleall(),
         admin::restart(),
         admin::shutdown(),
+        admin::language(),
         autorole::autorole(),
         embed::embed(),
         embed::edit_embed(),
@@ -54,11 +56,10 @@ async fn role_problem(
     ctx: Context<'_>,
     guild_id: serenity::GuildId,
     role: &serenity::Role,
-) -> Result<Option<&'static str>, Error> {
+    lang: Lang,
+) -> Result<Option<String>, Error> {
     if role.managed || role.id.get() == guild_id.get() {
-        return Ok(Some(
-            "Tuto roli nelze přidělit (spravuje ji integrace, nebo je to @everyone).",
-        ));
+        return Ok(Some(t!(lang, "role.managed")));
     }
     let bot_id = ctx.cache().current_user().id;
     let bot_member = guild_id.member(ctx, bot_id).await?;
@@ -72,8 +73,7 @@ async fn role_problem(
             .max()
             .unwrap_or(0)
     };
-    Ok((role.position >= bot_top)
-        .then_some("Tuto roli nemohu přidělit: je stejně vysoko nebo výš než moje nejvyšší role."))
+    Ok((role.position >= bot_top).then(|| t!(lang, "role.too_high")))
 }
 
 /// Ephemeral text reply.

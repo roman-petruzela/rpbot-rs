@@ -90,6 +90,36 @@ pub async fn log_channel(
     Ok(channel.flatten())
 }
 
+/// Language code ("cs" or "en") chosen with `/language`, if any.
+pub async fn language(
+    executor: impl SqliteExecutor<'_>,
+    guild_id: i64,
+) -> sqlx::Result<Option<String>> {
+    let language = sqlx::query_scalar!(
+        "SELECT language FROM guild_settings WHERE guild_id = ?",
+        guild_id,
+    )
+    .fetch_optional(executor)
+    .await?;
+    Ok(language.flatten())
+}
+
+pub async fn set_language(
+    executor: impl SqliteExecutor<'_>,
+    guild_id: i64,
+    language: &str,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "INSERT INTO guild_settings (guild_id, language) VALUES (?, ?)
+         ON CONFLICT (guild_id) DO UPDATE SET language = excluded.language",
+        guild_id,
+        language,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
 /// `(guild_id, log_channel_id)` of every guild with a log channel.
 pub async fn log_channels(executor: impl SqliteExecutor<'_>) -> sqlx::Result<Vec<(i64, i64)>> {
     let rows = sqlx::query!(
@@ -144,6 +174,16 @@ mod tests {
         assert_eq!(log_channel(&pool, 1).await.unwrap(), Some(10));
         clear_log_channel(&pool, 1, 10).await.unwrap();
         assert_eq!(log_channel(&pool, 1).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn language_roundtrip() {
+        let pool = test_pool().await;
+        assert_eq!(language(&pool, 1).await.unwrap(), None);
+        set_language(&pool, 1, "en").await.unwrap();
+        set_language(&pool, 1, "cs").await.unwrap();
+        assert_eq!(language(&pool, 1).await.unwrap().as_deref(), Some("cs"));
+        assert_eq!(language(&pool, 2).await.unwrap(), None);
     }
 
     #[tokio::test]

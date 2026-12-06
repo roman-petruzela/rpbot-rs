@@ -5,17 +5,20 @@ use std::time::{Duration, Instant};
 use poise::CreateReply;
 
 use crate::bot::{Context, Error};
+use crate::i18n::{self, Lang, t};
 
 /// Změří odezvu bota.
 #[poise::command(slash_command)]
 pub async fn ping(ctx: Context<'_>) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     let start = Instant::now();
     let reply = ctx.say("Pong!").await?;
     let api = start.elapsed();
-    let content = format!(
-        "Pong! Gateway: **{}**, API: **{} ms**",
-        format_latency(ctx.ping().await),
-        api.as_millis()
+    let content = t!(
+        lang,
+        "ping.result",
+        gateway = format_latency(lang, ctx.ping().await),
+        api = api.as_millis()
     );
     reply
         .edit(ctx, CreateReply::default().content(content))
@@ -26,33 +29,39 @@ pub async fn ping(ctx: Context<'_>) -> Result<(), Error> {
 /// Zobrazí stav bota (verze, uptime, paměť, odezva).
 #[poise::command(slash_command)]
 pub async fn status(ctx: Context<'_>) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     // /proc is an in-memory filesystem, so this read does not block the runtime.
     let memory = std::fs::read_to_string("/proc/self/status")
         .ok()
         .as_deref()
         .and_then(parse_vm_rss_kib)
         .map_or_else(
-            || "neznámá".to_owned(),
+            || t!(lang, "status.unknown"),
             |kib| format!("{:.1} MiB", kib as f64 / 1024.0),
         );
     let lines = [
-        format!("Verze: **{}**", env!("CARGO_PKG_VERSION")),
-        format!(
-            "Uptime: **{}**",
-            format_uptime(ctx.data().started_at.elapsed())
+        t!(lang, "status.version", value = env!("CARGO_PKG_VERSION")),
+        t!(
+            lang,
+            "status.uptime",
+            value = format_uptime(ctx.data().started_at.elapsed())
         ),
-        format!("Paměť (RSS): **{memory}**"),
-        format!("Gateway latence: **{}**", format_latency(ctx.ping().await)),
-        format!("Servery: **{}**", ctx.cache().guild_count()),
+        t!(lang, "status.memory", value = memory),
+        t!(
+            lang,
+            "status.latency",
+            value = format_latency(lang, ctx.ping().await)
+        ),
+        t!(lang, "status.servers", value = ctx.cache().guild_count()),
     ];
     ctx.say(lines.join("\n")).await?;
     Ok(())
 }
 
 /// Shard latency is zero until the first heartbeat is acknowledged.
-fn format_latency(latency: Duration) -> String {
+fn format_latency(lang: Lang, latency: Duration) -> String {
     if latency.is_zero() {
-        "zatím neměřeno".to_owned()
+        t!(lang, "status.not_measured")
     } else {
         format!("{} ms", latency.as_millis())
     }
@@ -95,8 +104,9 @@ mod tests {
 
     #[test]
     fn latency_formatting() {
-        assert_eq!(format_latency(Duration::ZERO), "zatím neměřeno");
-        assert_eq!(format_latency(Duration::from_millis(42)), "42 ms");
+        assert_eq!(format_latency(Lang::Cs, Duration::ZERO), "zatím neměřeno");
+        assert_eq!(format_latency(Lang::En, Duration::ZERO), "not measured yet");
+        assert_eq!(format_latency(Lang::Cs, Duration::from_millis(42)), "42 ms");
     }
 
     #[test]

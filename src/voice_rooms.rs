@@ -14,9 +14,8 @@ use serenity::{
 use crate::bot::{Data, Error, UNKNOWN_CHANNEL, discord_error_code};
 use crate::db::{settings, voice_rooms};
 use crate::guild_log;
+use crate::i18n::{self, Lang, t};
 
-/// Room name when the guild has no template; `{name}` is the member's display name.
-const DEFAULT_TEMPLATE: &str = "Místnost {name}";
 /// Discord's channel name length limit in characters.
 const MAX_NAME_CHARS: usize = 100;
 
@@ -141,7 +140,8 @@ async fn create_room(
         PermissionOverwriteType::Member(owner.user.id),
         Permissions::VIEW_CHANNEL | Permissions::CONNECT | Permissions::MANAGE_CHANNELS,
     );
-    let name = room_name(template, owner.display_name());
+    let lang = i18n::guild_lang(&data.pool, &ctx.cache, guild_id).await;
+    let name = room_name(lang, template, owner.display_name());
     let mut builder = CreateChannel::new(name)
         .kind(ChannelType::Voice)
         .permissions(overwrites)
@@ -154,9 +154,11 @@ async fn create_room(
         Ok(room) => room,
         Err(err) => {
             tracing::warn!(%guild_id, user = %owner.user.id, "cannot create voice room: {err}");
-            let text = format!(
-                "Nepodařilo se vytvořit dočasnou místnost pro {}: {err}",
-                owner.mention()
+            let text = t!(
+                lang,
+                "voiceroom.create_failed",
+                user = owner.mention(),
+                error = err
             );
             guild_log::send_to(ctx.http.clone(), data.pool.clone(), guild_id, text);
             return Ok(());
@@ -182,10 +184,11 @@ async fn create_room(
         ctx.http.clone(),
         pool.clone(),
         guild_id,
-        format!(
-            "Vytvořena dočasná místnost {} pro {}.",
-            room.id.mention(),
-            owner.mention()
+        t!(
+            lang,
+            "voiceroom.created",
+            room = room.id.mention(),
+            user = owner.mention()
         ),
     );
 
@@ -240,6 +243,7 @@ async fn delete_if_temporary(
     {
         return Ok(());
     }
+    let lang = i18n::guild_lang(pool, &ctx.cache, guild_id).await;
     match channel.delete(&ctx.http).await {
         Ok(deleted) => {
             tracing::info!(%guild_id, room = %channel, "empty voice room deleted");
@@ -248,7 +252,7 @@ async fn delete_if_temporary(
                 ctx.http.clone(),
                 pool.clone(),
                 guild_id,
-                format!("Smazána prázdná dočasná místnost „{name}“."),
+                t!(lang, "voiceroom.deleted", name = name),
             );
         }
         // Deleted by hand, or by another event handled at the same time.
@@ -259,9 +263,11 @@ async fn delete_if_temporary(
                 ctx.http.clone(),
                 pool.clone(),
                 guild_id,
-                format!(
-                    "Nepodařilo se smazat prázdnou místnost {}: {err}",
-                    channel.mention()
+                t!(
+                    lang,
+                    "voiceroom.delete_failed",
+                    room = channel.mention(),
+                    error = err
                 ),
             );
             return Ok(());
@@ -272,10 +278,10 @@ async fn delete_if_temporary(
 }
 
 /// Room name from the guild's template, cut to Discord's limit.
-fn room_name(template: Option<&str>, member_name: &str) -> String {
-    let name = template
-        .unwrap_or(DEFAULT_TEMPLATE)
-        .replace("{name}", member_name);
+fn room_name(lang: Lang, template: Option<&str>, member_name: &str) -> String {
+    // `{name}` is the member's display name; the default template is a translated text.
+    let default = t!(lang, "voicerooms.default_template");
+    let name = template.unwrap_or(&default).replace("{name}", member_name);
     let name = name.trim();
     if name.is_empty() {
         return member_name.chars().take(MAX_NAME_CHARS).collect();
@@ -289,12 +295,14 @@ mod tests {
 
     #[test]
     fn room_names() {
-        assert_eq!(room_name(None, "Pepa"), "Místnost Pepa");
-        assert_eq!(room_name(Some("{name} roomka"), "Pepa"), "Pepa roomka");
-        assert_eq!(room_name(Some("Hospoda"), "Pepa"), "Hospoda");
-        assert_eq!(room_name(Some("  "), "Pepa"), "Pepa");
+        let cs = Lang::Cs;
+        assert_eq!(room_name(cs, None, "Pepa"), "Místnost Pepa");
+        assert_eq!(room_name(Lang::En, None, "Pepa"), "Pepa's room");
+        assert_eq!(room_name(cs, Some("{name} roomka"), "Pepa"), "Pepa roomka");
+        assert_eq!(room_name(cs, Some("Hospoda"), "Pepa"), "Hospoda");
+        assert_eq!(room_name(cs, Some("  "), "Pepa"), "Pepa");
         let long = "x".repeat(150);
-        assert_eq!(room_name(Some("{name}"), &long).chars().count(), 100);
+        assert_eq!(room_name(cs, Some("{name}"), &long).chars().count(), 100);
     }
 
     #[test]

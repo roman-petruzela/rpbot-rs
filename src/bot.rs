@@ -14,6 +14,7 @@ use crate::ai::Ai;
 use crate::config::Config;
 use crate::db::channels;
 use crate::guild_log;
+use crate::i18n::{self, Lang, t};
 use crate::music::Music;
 
 /// State shared by all commands and event handlers.
@@ -87,19 +88,25 @@ pub async fn run(
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
-            commands: crate::commands::all(),
+            commands: {
+                let mut commands = crate::commands::all();
+                i18n::localize_commands(&mut commands);
+                commands
+            },
             on_error: |error| Box::pin(on_error(error)),
             event_handler: |framework, event| Box::pin(crate::events::handle(framework, event)),
             command_check: Some(|ctx| Box::pin(channel_allowed(ctx))),
             pre_command: |ctx| {
                 Box::pin(async move {
+                    let lang = i18n::lang(ctx).await;
                     guild_log::send(
                         ctx,
-                        format!(
-                            "Příkaz `/{}` použil {} v {}.",
-                            ctx.command().qualified_name,
-                            ctx.author().mention(),
-                            ctx.channel_id().mention()
+                        t!(
+                            lang,
+                            "event.command",
+                            command = &ctx.command().qualified_name,
+                            user = ctx.author().mention(),
+                            channel = ctx.channel_id().mention()
                         ),
                     );
                 })
@@ -119,7 +126,9 @@ pub async fn run(
                 guild_log::broadcast(
                     ctx.http.clone(),
                     pool.clone(),
-                    startup_message(env!("CARGO_PKG_VERSION"), unclean_exit.as_deref()),
+                    move |lang| {
+                        startup_message(lang, env!("CARGO_PKG_VERSION"), unclean_exit.as_deref())
+                    },
                 );
                 let music = Music::new(
                     &music_config,
@@ -195,32 +204,45 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
     };
     let command = ctx.command().qualified_name.as_ref();
     let user = ctx.author().name.as_str();
+    let lang = i18n::lang(ctx).await;
     // Who and where, for the guild's log channel.
-    let origin = format!(
-        "`/{command}` ({} v {})",
-        ctx.author().mention(),
-        ctx.channel_id().mention()
+    let origin = t!(
+        lang,
+        "error.origin",
+        command = command,
+        user = ctx.author().mention(),
+        channel = ctx.channel_id().mention()
     );
     // Only what the guild's admins can act on goes to the log channel.
     let mut log = None;
     let message = match &error {
         FrameworkError::Command { error, .. } => {
             tracing::error!(command, user, "command failed: {error:#}");
-            log = Some(format!("Chyba v {origin}: {error:#}"));
-            "Při zpracování příkazu nastala chyba.".to_owned()
+            log = Some(t!(
+                lang,
+                "error.log_failed",
+                origin = origin,
+                error = format!("{error:#}")
+            ));
+            t!(lang, "error.generic")
         }
         FrameworkError::CommandPanic { payload, .. } => {
             // The panic hook has already written the crash log with a backtrace.
             tracing::error!(command, user, ?payload, "command panicked");
-            log = Some(format!("Pád v {origin}, podrobnosti jsou v crash logu."));
-            "Nastala vnitřní chyba bota.".to_owned()
+            log = Some(t!(lang, "error.log_panic", origin = origin));
+            t!(lang, "error.internal")
         }
         FrameworkError::CommandCheckFailed {
             error: Some(error), ..
         } => {
             tracing::error!(command, user, "command check failed: {error:#}");
-            log = Some(format!("Chyba v {origin}: {error:#}"));
-            "Při zpracování příkazu nastala chyba.".to_owned()
+            log = Some(t!(
+                lang,
+                "error.log_failed",
+                origin = origin,
+                error = format!("{error:#}")
+            ));
+            t!(lang, "error.generic")
         }
         FrameworkError::CommandCheckFailed { error: None, .. } => {
             // The only check returning `false` is the channel allowlist.
@@ -230,50 +252,53 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
             };
             match allowed {
                 Ok(ids) if !ids.is_empty() => {
-                    format!("Příkazy bota se používají v: {}.", channel_mentions(&ids))
+                    t!(lang, "error.allowlist", channels = channel_mentions(&ids))
                 }
-                _ => "Tento příkaz zde nelze použít.".to_owned(),
+                _ => t!(lang, "error.not_here"),
             }
         }
         FrameworkError::ArgumentParse { error, input, .. } => {
             tracing::info!(command, user, ?input, "invalid argument: {error}");
-            "Neplatný argument příkazu.".to_owned()
+            t!(lang, "error.argument")
         }
         FrameworkError::CommandStructureMismatch { description, .. } => {
             tracing::warn!(command, "command structure mismatch: {description}");
-            "Příkaz se právě aktualizuje, zkus to za chvíli znovu.".to_owned()
+            t!(lang, "error.updating")
         }
         FrameworkError::CooldownHit {
             remaining_cooldown, ..
-        } => format!("Počkej ještě {} s.", remaining_cooldown.as_secs().max(1)),
+        } => t!(
+            lang,
+            "error.cooldown",
+            seconds = remaining_cooldown.as_secs().max(1)
+        ),
         FrameworkError::MissingBotPermissions {
             missing_permissions,
             ..
         } => {
             tracing::warn!(command, %missing_permissions, "bot is missing permissions");
-            format!(
-                "Chybí mi oprávnění: {}.",
-                permission_names(*missing_permissions)
+            t!(
+                lang,
+                "error.bot_permissions",
+                permissions = permission_names(lang, *missing_permissions)
             )
         }
         FrameworkError::MissingUserPermissions { .. } => {
             tracing::warn!(command, user, "user is missing permissions");
-            log = Some(format!("Nedostatečná oprávnění: {origin}."));
-            "Tento příkaz je určen pouze administrátorům.".to_owned()
+            log = Some(t!(lang, "error.log_permissions", origin = origin));
+            t!(lang, "error.admins_only")
         }
         FrameworkError::NotAnOwner { .. } => {
             tracing::warn!(command, user, "non-owner used an owners-only command");
-            log = Some(format!("Příkaz jen pro vlastníka bota: {origin}."));
-            "Tento příkaz může použít jen vlastník bota.".to_owned()
+            log = Some(t!(lang, "error.log_owner_only", origin = origin));
+            t!(lang, "error.owner_only")
         }
-        FrameworkError::GuildOnly { .. } => "Tento příkaz lze použít jen na serveru.".to_owned(),
-        FrameworkError::DmOnly { .. } => {
-            "Tento příkaz lze použít jen v soukromých zprávách.".to_owned()
-        }
-        FrameworkError::NsfwOnly { .. } => "Tento příkaz lze použít jen v NSFW kanálu.".to_owned(),
+        FrameworkError::GuildOnly { .. } => t!(lang, "error.guild_only"),
+        FrameworkError::DmOnly { .. } => t!(lang, "error.dm_only"),
+        FrameworkError::NsfwOnly { .. } => t!(lang, "error.nsfw_only"),
         other => {
             tracing::error!(command, "{other}");
-            "Při zpracování příkazu nastala chyba.".to_owned()
+            t!(lang, "error.generic")
         }
     };
     let reply = CreateReply::default().content(message).ephemeral(true);
@@ -285,14 +310,16 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
     }
 }
 
-fn startup_message(version: &str, unclean_exit: Option<&[String]>) -> String {
-    let mut text = format!("Bot je online (verze {version}).");
+fn startup_message(lang: Lang, version: &str, unclean_exit: Option<&[String]>) -> String {
+    let mut text = t!(lang, "startup.online", version = version);
     if let Some(crash_logs) = unclean_exit {
-        text.push_str("\n⚠️ Předchozí běh skončil neočekávaně (pád, kill nebo výpadek napájení).");
+        text.push('\n');
+        text.push_str(&t!(lang, "startup.unclean"));
         // Only file names: the content may hold data of other servers.
         if !crash_logs.is_empty() {
             let names: Vec<_> = crash_logs.iter().map(|name| format!("`{name}`")).collect();
-            text.push_str(&format!(" Crash logy: {}.", names.join(", ")));
+            text.push(' ');
+            text.push_str(&t!(lang, "startup.crash_logs", names = names.join(", ")));
         }
     }
     text
@@ -331,19 +358,20 @@ pub fn channel_mentions(ids: &[i64]) -> String {
         .join(", ")
 }
 
-/// Permission names as shown in the Czech Discord client; unknown ones fall back to English.
-fn permission_names(permissions: serenity::Permissions) -> String {
+/// Permission names as shown in the Czech Discord client; unknown ones, and every permission
+/// in other languages, use Serenity's English names.
+fn permission_names(lang: Lang, permissions: serenity::Permissions) -> String {
     use serenity::Permissions as P;
     permissions
         .iter()
-        .map(|permission| match permission {
-            P::ADMINISTRATOR => "Správce".to_owned(),
-            P::MANAGE_ROLES => "Spravovat role".to_owned(),
-            P::VIEW_CHANNEL => "Zobrazit kanály".to_owned(),
-            P::SEND_MESSAGES => "Posílat zprávy".to_owned(),
-            P::EMBED_LINKS => "Vkládat odkazy".to_owned(),
-            P::ATTACH_FILES => "Přikládat soubory".to_owned(),
-            other => other.get_permission_names().join(", "),
+        .map(|permission| match (lang, permission) {
+            (Lang::Cs, P::ADMINISTRATOR) => "Správce".to_owned(),
+            (Lang::Cs, P::MANAGE_ROLES) => "Spravovat role".to_owned(),
+            (Lang::Cs, P::VIEW_CHANNEL) => "Zobrazit kanály".to_owned(),
+            (Lang::Cs, P::SEND_MESSAGES) => "Posílat zprávy".to_owned(),
+            (Lang::Cs, P::EMBED_LINKS) => "Vkládat odkazy".to_owned(),
+            (Lang::Cs, P::ATTACH_FILES) => "Přikládat soubory".to_owned(),
+            (_, other) => other.get_permission_names().join(", "),
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -380,13 +408,13 @@ mod tests {
     #[test]
     fn startup_messages() {
         assert_eq!(
-            startup_message("1.0.0", None),
+            startup_message(Lang::Cs, "1.0.0", None),
             "Bot je online (verze 1.0.0)."
         );
-        assert!(startup_message("1.0.0", Some(&[])).ends_with("výpadek napájení)."));
+        assert!(startup_message(Lang::Cs, "1.0.0", Some(&[])).ends_with("výpadek napájení)."));
         assert!(
-            startup_message("1.0.0", Some(&["crash-a.log".into()]))
-                .ends_with("Crash logy: `crash-a.log`.")
+            startup_message(Lang::En, "1.0.0", Some(&["crash-a.log".into()]))
+                .ends_with("Crash logs: `crash-a.log`.")
         );
     }
 
@@ -411,8 +439,12 @@ mod tests {
             | serenity::Permissions::ATTACH_FILES
             | serenity::Permissions::KICK_MEMBERS;
         assert_eq!(
-            permission_names(permissions),
+            permission_names(Lang::Cs, permissions),
             "Kick Members, Přikládat soubory, Spravovat role"
+        );
+        assert_eq!(
+            permission_names(Lang::En, permissions),
+            "Kick Members, Attach Files, Manage Roles"
         );
     }
 }

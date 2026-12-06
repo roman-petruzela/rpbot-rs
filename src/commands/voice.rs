@@ -9,6 +9,7 @@ use crate::bot::{Context, Error};
 use crate::db::settings::{self, GuildSettings};
 use crate::db::voice_rooms;
 use crate::guild_log;
+use crate::i18n::{self, t};
 
 /// Dočasné voice místnosti: vstup do spouštěcího kanálu vytvoří místnost.
 // Permissions and guild_only are inherited by the subcommands.
@@ -28,17 +29,21 @@ pub async fn voicerooms(_ctx: Context<'_>) -> Result<(), Error> {
 /// Ukáže nastavení dočasných místností.
 #[poise::command(slash_command, rename = "show")]
 async fn voicerooms_show(ctx: Context<'_>) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     let settings = settings::get(&ctx.data().pool, super::guild_key(ctx)?).await?;
     let content = match settings.voice_trigger_channel_id {
-        Some(trigger) => format!(
-            "Spouštěcí kanál: {}, název místností: `{}`.",
-            serenity::ChannelId::new(trigger as u64).mention(),
-            settings
+        Some(trigger) => {
+            let template = settings
                 .voice_name_template
-                .as_deref()
-                .unwrap_or("výchozí (Místnost {name})")
-        ),
-        None => "Dočasné místnosti jsou vypnuté.".to_owned(),
+                .unwrap_or_else(|| t!(lang, "voicerooms.show_default"));
+            t!(
+                lang,
+                "voicerooms.show",
+                channel = serenity::ChannelId::new(trigger as u64).mention(),
+                template = template
+            )
+        }
+        None => t!(lang, "voicerooms.show_off"),
     };
     super::reply(ctx, &content).await
 }
@@ -67,22 +72,17 @@ async fn voicerooms_set(
     };
     settings::merge(&ctx.data().pool, super::guild_key(ctx)?, &settings).await?;
     tracing::info!(guild_id = ?ctx.guild_id(), trigger = %trigger.id, "voice rooms set");
+    let lang = i18n::lang(ctx).await;
     guild_log::send(
         ctx,
-        format!(
-            "{} zapnul dočasné místnosti, spouštěcí kanál {}.",
-            ctx.author().mention(),
-            trigger.mention()
+        t!(
+            lang,
+            "voicerooms.log_on",
+            user = ctx.author().mention(),
+            channel = trigger.mention()
         ),
     );
-    super::reply(
-        ctx,
-        &format!(
-            "Hotovo. Vstup do {} vytvoří dočasnou místnost.",
-            trigger.mention()
-        ),
-    )
-    .await
+    super::reply(ctx, &t!(lang, "voicerooms.on", channel = trigger.mention())).await
 }
 
 /// Vypne dočasné místnosti (existující se smažou, až se vyprázdní).
@@ -90,11 +90,12 @@ async fn voicerooms_set(
 async fn voicerooms_off(ctx: Context<'_>) -> Result<(), Error> {
     settings::clear_voice_trigger(&ctx.data().pool, super::guild_key(ctx)?).await?;
     tracing::info!(guild_id = ?ctx.guild_id(), "voice rooms unset");
+    let lang = i18n::lang(ctx).await;
     guild_log::send(
         ctx,
-        format!("{} vypnul dočasné místnosti.", ctx.author().mention()),
+        t!(lang, "voicerooms.log_off", user = ctx.author().mention()),
     );
-    super::reply(ctx, "Dočasné místnosti vypnuty.").await
+    super::reply(ctx, &t!(lang, "voicerooms.off")).await
 }
 
 /// Správa tvé dočasné voice místnosti.
@@ -116,7 +117,7 @@ pub async fn voice(_ctx: Context<'_>) -> Result<(), Error> {
 async fn voice_lock(ctx: Context<'_>) -> Result<(), Error> {
     let room = match author_room(ctx, None).await? {
         Ok(room) => room,
-        Err(problem) => return super::reply(ctx, problem).await,
+        Err(problem) => return super::reply(ctx, &problem).await,
     };
     let guild_id = ctx
         .guild_id()
@@ -125,9 +126,14 @@ async fn voice_lock(ctx: Context<'_>) -> Result<(), Error> {
     let (overwrite, locked) =
         toggle_deny(&room.permission_overwrites, everyone, Permissions::CONNECT);
     room.create_permission(ctx, overwrite).await?;
-    let verb = if locked { "zamkl" } else { "odemkl" };
-    ctx.say(format!("{} {verb} tuto místnost.", ctx.author().mention()))
-        .await?;
+    let lang = i18n::lang(ctx).await;
+    let user = ctx.author().mention();
+    let text = if locked {
+        t!(lang, "voice.locked", user = user)
+    } else {
+        t!(lang, "voice.unlocked", user = user)
+    };
+    ctx.say(text).await?;
     Ok(())
 }
 
@@ -141,8 +147,9 @@ async fn voice_deny(
 ) -> Result<(), Error> {
     let room = match author_room(ctx, Some(&member)).await? {
         Ok(room) => room,
-        Err(problem) => return super::reply(ctx, problem).await,
+        Err(problem) => return super::reply(ctx, &problem).await,
     };
+    let lang = i18n::lang(ctx).await;
     let (overwrite, denied) = toggle_deny(
         &room.permission_overwrites,
         PermissionOverwriteType::Member(member.user.id),
@@ -163,15 +170,9 @@ async fn voice_deny(
                 .disconnect_member(ctx, member.user.id)
                 .await?;
         }
-        format!(
-            "{} má zakázaný přístup do této místnosti.",
-            member.mention()
-        )
+        t!(lang, "voice.denied", member = member.mention())
     } else {
-        format!(
-            "{} má znovu povolený přístup do této místnosti.",
-            member.mention()
-        )
+        t!(lang, "voice.allowed", member = member.mention())
     };
     ctx.say(content).await?;
     Ok(())
@@ -183,7 +184,8 @@ async fn voice_deny(
 async fn author_room(
     ctx: Context<'_>,
     target: Option<&serenity::Member>,
-) -> Result<Result<serenity::GuildChannel, &'static str>, Error> {
+) -> Result<Result<serenity::GuildChannel, String>, Error> {
+    let lang = i18n::lang(ctx).await;
     let author = ctx
         .author_member()
         .await
@@ -196,10 +198,10 @@ async fn author_room(
             .and_then(|state| state.channel_id)
     };
     let Some(channel_id) = channel_id else {
-        return Ok(Err("Pro použití tohoto příkazu musíš být ve voice kanálu."));
+        return Ok(Err(t!(lang, "voice.not_in_voice")));
     };
     let Some(owner) = voice_rooms::owner(&ctx.data().pool, channel_id.get() as i64).await? else {
-        return Ok(Err("Tento příkaz funguje jen v dočasné místnosti."));
+        return Ok(Err(t!(lang, "voice.not_temporary")));
     };
 
     let guild = ctx.guild().context("guild is not cached")?;
@@ -209,14 +211,14 @@ async fn author_room(
         .context("voice channel is not cached")?;
     let is_owner = owner == author.user.id.get() as i64;
     if !is_owner && !guild.user_permissions_in(room, &author).manage_channels() {
-        return Ok(Err("Tato místnost není pod tvou správou."));
+        return Ok(Err(t!(lang, "voice.not_yours")));
     }
     if let Some(target) = target {
         if target.user.id == author.user.id {
-            return Ok(Err("Sám sobě nemůžeš zakázat přístup."));
+            return Ok(Err(t!(lang, "voice.deny_self")));
         }
         if target.user.id == ctx.cache().current_user().id {
-            return Ok(Err("Botovi nemůžeš zakázat přístup."));
+            return Ok(Err(t!(lang, "voice.deny_bot")));
         }
         let position = |member: &serenity::Member| {
             guild
@@ -224,7 +226,7 @@ async fn author_room(
                 .map_or(0, |role| role.position)
         };
         if position(target) > position(&author) {
-            return Ok(Err("Nemůžeš zakázat přístup členovi s vyšší rolí."));
+            return Ok(Err(t!(lang, "voice.deny_higher")));
         }
     }
     Ok(Ok(room.clone()))

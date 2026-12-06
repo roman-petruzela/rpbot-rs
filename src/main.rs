@@ -5,6 +5,7 @@ mod config;
 mod db;
 mod events;
 mod guild_log;
+mod i18n;
 mod import;
 mod logging;
 mod music;

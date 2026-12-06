@@ -30,6 +30,7 @@ use tokio::task::AbortHandle;
 
 use crate::config::MusicConfig;
 use crate::db::music::{self as db, Session, Track};
+use crate::i18n::{self, Lang, t};
 
 /// Longest sound `/jumpscare` waits for before leaving.
 const JUMPSCARE_MAX: Duration = Duration::from_secs(30);
@@ -140,7 +141,7 @@ impl Music {
     }
 
     /// Looks up a URL, or searches YouTube for anything else.
-    pub async fn find(&self, query: &str) -> Result<Found> {
+    pub async fn find(&self, query: &str, lang: Lang) -> Result<Found> {
         let search = !(query.starts_with("https://") || query.starts_with("http://"));
         let mut ytdl = self.ytdl(query, search);
         let results = tokio::time::timeout(FIND_TIMEOUT, ytdl.query(1))
@@ -149,7 +150,9 @@ impl Music {
         let found = results.into_iter().next().context("yt-dlp found nothing")?;
         Ok(Found {
             url: found.webpage_url.unwrap_or_else(|| query.to_owned()),
-            title: found.title.unwrap_or_else(|| "Neznámý název".to_owned()),
+            title: found
+                .title
+                .unwrap_or_else(|| t!(lang, "music.unknown_title")),
         })
     }
 
@@ -197,12 +200,14 @@ impl Music {
             .add_event(Event::Track(TrackEvent::End), end)
             .context("cannot watch the track")?;
         tracing::info!(%guild, title = track.title, "playing");
+        let lang = self.lang(guild).await;
         self.announce(
             guild,
-            format!(
-                "Právě hraje: **{}** (přidal {})",
-                track.title,
-                UserId::new(track.requested_by as u64).mention()
+            t!(
+                lang,
+                "music.announce_playing",
+                title = track.title,
+                user = UserId::new(track.requested_by as u64).mention()
             ),
         )
         .await;
@@ -234,9 +239,10 @@ impl Music {
         }
         if let Some(error) = error {
             tracing::warn!(%guild, title = track.title, "track failed: {error}");
+            let lang = self.lang(guild).await;
             self.announce(
                 guild,
-                format!("Skladbu **{}** se nepodařilo přehrát.", track.title),
+                t!(lang, "music.announce_failed", title = track.title),
             )
             .await;
         }
@@ -303,14 +309,14 @@ impl Music {
 
     async fn timer_fired(&self, guild: GuildId, timer: Timer) {
         // Checked again: the situation may have changed right before the timer was cancelled.
+        let lang = self.lang(guild).await;
         let text = match timer {
-            Timer::Idle if self.current(guild).is_none() => format!(
-                "Odpojeno z voice po {} min bez hudby.",
-                self.0.config.idle_disconnect_secs / 60
+            Timer::Idle if self.current(guild).is_none() => t!(
+                lang,
+                "music.left_idle",
+                minutes = self.0.config.idle_disconnect_secs / 60
             ),
-            Timer::Alone if self.listeners(guild) == Some(0) => {
-                "Odpojeno z voice, nikdo neposlouchal.".to_owned()
-            }
+            Timer::Alone if self.listeners(guild) == Some(0) => t!(lang, "music.left_alone"),
             _ => return,
         };
         tracing::info!(%guild, ?timer, "leaving voice");
@@ -394,8 +400,8 @@ impl Music {
             return Ok(());
         }
         tracing::info!(guild = %guild.id, channel = %voice, "resuming music");
-        self.announce(guild.id, "Pokračuji v přehrávání po restartu.".to_owned())
-            .await;
+        let lang = self.lang(guild.id).await;
+        self.announce(guild.id, t!(lang, "music.resuming")).await;
         let text = ChannelId::new(session.text_channel_id as u64);
         self.start(guild.id, voice, text).await
     }
@@ -436,6 +442,10 @@ impl Music {
         if let Err(err) = self.0.songbird.remove(guild).await {
             tracing::debug!(%guild, "leave voice: {err}");
         }
+    }
+
+    async fn lang(&self, guild: GuildId) -> Lang {
+        i18n::guild_lang(&self.0.pool, &self.0.cache, guild).await
     }
 
     /// Sends `text` to the channel where music was last asked for; failures are only logged.

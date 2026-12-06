@@ -1,0 +1,236 @@
+# Czech texts, the reference language: every key must also exist in en.toml with the same
+# {placeholders}. Used from the code as `t!(lang, "key", placeholder = value)`.
+
+[language]
+set = "Jazyk bota na tomto serveru: **{language}**."
+log = "{user} nastavil jazyk bota na **{language}**."
+
+[backup]
+done = "Záloha uložena: `{name}` ({size} MiB)"
+
+[log]
+set = "Logovací kanál nastaven na {channel}."
+logged = "Logovací kanál nastavil {user} na {channel}."
+
+[channel.add]
+done = "Příkazy bota teď fungují v {channel}."
+exists = "Kanál {channel} už je povolený."
+log = "{user} povolil příkazy v {channel}."
+
+[channel.remove]
+done = "Kanál {channel} odebrán."
+missing = "Kanál {channel} není v seznamu povolených."
+now_empty = "Seznam je prázdný, příkazy teď fungují ve všech kanálech."
+log = "{user} odebral {channel} z povolených kanálů."
+
+[channel.list]
+empty = "Seznam povolených kanálů je prázdný, příkazy fungují ve všech kanálech."
+some = "Povolené kanály: {channels}."
+
+[role]
+managed = "Tuto roli nelze přidělit (spravuje ji integrace, nebo je to @everyone)."
+too_high = "Tuto roli nemohu přidělit: je stejně vysoko nebo výš než moje nejvyšší role."
+
+[roleall]
+members_forbidden = "Nemohu načíst seznam členů. Zapni „Server Members Intent“ v Discord Developer Portalu (Bot → Privileged Gateway Intents)."
+summary = "Přidáno: **{added}**, už měli: **{skipped}**, neúspěšné: **{failed}**."
+log = "{user} přidal roli {role} všem členům. {summary}"
+done = "Hotovo. {summary}"
+
+[stop.restart]
+reply = "Restartuji bota…"
+log = "Restart vyžádal {user}."
+
+[stop.shutdown]
+reply = "Vypínám bota…"
+log = "Vypnutí vyžádal {user}."
+
+[autorole]
+show = "Auto-role: {role}."
+none = "Auto-role není nastavená."
+set = "Auto-role nastavena na {role}."
+log_set = "{user} nastavil auto-roli na {role}."
+off = "Auto-role vypnuta."
+log_off = "{user} vypnul auto-roli."
+
+gone = "Auto-role už neexistuje, nastavení bylo zrušeno."
+failed = "Nepodařilo se přidělit auto-roli {role} členovi {member}: {error}"
+
+[event]
+command = "Příkaz `/{command}` použil {user} v {channel}."
+
+[error]
+origin = "`/{command}` ({user} v {channel})"
+log_failed = "Chyba v {origin}: {error}"
+log_panic = "Pád v {origin}, podrobnosti jsou v crash logu."
+log_permissions = "Nedostatečná oprávnění: {origin}."
+log_owner_only = "Příkaz jen pro vlastníka bota: {origin}."
+generic = "Při zpracování příkazu nastala chyba."
+internal = "Nastala vnitřní chyba bota."
+allowlist = "Příkazy bota se používají v: {channels}."
+not_here = "Tento příkaz zde nelze použít."
+argument = "Neplatný argument příkazu."
+updating = "Příkaz se právě aktualizuje, zkus to za chvíli znovu."
+cooldown = "Počkej ještě {seconds} s."
+bot_permissions = "Chybí mi oprávnění: {permissions}."
+admins_only = "Tento příkaz je určen pouze administrátorům."
+owner_only = "Tento příkaz může použít jen vlastník bota."
+guild_only = "Tento příkaz lze použít jen na serveru."
+dm_only = "Tento příkaz lze použít jen v soukromých zprávách."
+nsfw_only = "Tento příkaz lze použít jen v NSFW kanálu."
+
+[startup]
+online = "Bot je online (verze {version})."
+unclean = "⚠️ Předchozí běh skončil neočekávaně (pád, kill nebo výpadek napájení)."
+crash_logs = "Crash logy: {names}."
+
+[status]
+unknown = "neznámá"
+not_measured = "zatím neměřeno"
+version = "Verze: **{value}**"
+uptime = "Uptime: **{value}**"
+memory = "Paměť (RSS): **{value}**"
+latency = "Gateway latence: **{value}**"
+servers = "Servery: **{value}**"
+
+[embed]
+not_image = "Příloha musí být obrázek nebo GIF."
+sent = "Embed odeslán do {channel}.{warning}"
+log_sent = "{user} poslal embed: {link}"
+not_ours = "Upravit jde jen embed, který poslal bot."
+no_embed = "Tato zpráva nemá embed."
+edited = "Embed upraven.{warning}"
+log_edited = "{user} upravil embed: {link}"
+bad_color = " Barva `{color}` není ve tvaru #RRGGBB, použita výchozí."
+
+[ping]
+result = "Pong! Gateway: **{gateway}**, API: **{api} ms**"
+
+[music]
+not_in_voice = "Musíš být ve voice kanálu."
+playing_elsewhere = "Hudba už hraje v {channel}."
+queue_full = "Fronta je plná (nejvýš {max} skladeb)."
+not_found = "Skladbu se nepodařilo najít nebo načíst."
+added = "Přidáno: **{title}**"
+queued = "Přidáno do fronty na pozici **{position}**: **{title}**"
+cannot_start = "Nepodařilo se připojit do voice kanálu nebo spustit přehrávání."
+queue_empty = "Fronta je prázdná."
+queue_playing = "Teď hraje: **{title}**"
+queue_next = "Na řadě (nehraje): **{title}**"
+queue_following = "Další ve frontě:"
+queue_more = "… a dalších {count}."
+nothing_playing = "Momentálně nic nehraje."
+now_playing = "Právě hraje: **{title}** <{source}>"
+now_paused = "Pozastaveno: **{title}** <{source}>"
+now_added_by = "Přidal: {user}"
+now_time = "Čas: {time}"
+now_remaining = "Ve frontě zbývá: **{count}**"
+now_channel = "Voice kanál: {channel}"
+already_paused = "Přehrávání už je pozastavené."
+paused = "Přehrávání pozastaveno."
+not_paused = "Přehrávání není pozastavené."
+resumed = "Přehrávání pokračuje."
+skipped = "Přeskočeno: **{title}**"
+stopped = "Přehrávání zastaveno, fronta smazána."
+no_connect = "Nemám oprávnění připojit se do toho voice kanálu."
+no_speak = "Nemám oprávnění mluvit v tom voice kanálu."
+bot_not_connected = "Nejsem připojený ve voice kanálu."
+listeners_only = "Hudbu může ovládat jen někdo v {channel}."
+
+unknown_title = "Neznámý název"
+announce_playing = "Právě hraje: **{title}** (přidal {user})"
+announce_failed = "Skladbu **{title}** se nepodařilo přehrát."
+left_idle = "Odpojeno z voice po {minutes} min bez hudby."
+left_alone = "Odpojeno z voice, nikdo neposlouchal."
+resuming = "Pokračuji v přehrávání po restartu."
+
+[jumpscare]
+not_configured = "Zvuk není na tomto botovi nastavený."
+not_in_voice = "**{member}** není ve voice kanálu."
+busy = "Už jsem ve voice kanálu, zkus to později."
+file_missing = "Zvukový soubor chybí, dej vědět vlastníkovi bota."
+cannot_join = "Do toho voice kanálu se nepodařilo připojit."
+done = "Gragas navštívil **{member}**."
+
+[pero]
+result = "Tvoje velikost je {size} cm"
+
+[coin]
+heads = "Orel"
+tails = "Panna"
+
+[random]
+result = "Padlo číslo: **{number}**"
+
+[eightball]
+no_answers = "Nemám žádné odpovědi."
+result = "Otázka: {question}\n8ball: **{answer}**"
+
+[quote]
+empty = "Nejdřív napiš samotnou hlášku."
+exists = "Tahle hláška už je uložená."
+saved = "Hláška uložena."
+none = "Zatím není uložená žádná hláška."
+format = "Legendy praví: \"{text}\""
+format_author = "Legendy praví: \"{text}\" – {author}"
+
+[voicerooms]
+default_template = "Místnost {name}"
+show_default = "výchozí (Místnost {name})"
+show = "Spouštěcí kanál: {channel}, název místností: `{template}`."
+show_off = "Dočasné místnosti jsou vypnuté."
+log_on = "{user} zapnul dočasné místnosti, spouštěcí kanál {channel}."
+on = "Hotovo. Vstup do {channel} vytvoří dočasnou místnost."
+log_off = "{user} vypnul dočasné místnosti."
+off = "Dočasné místnosti vypnuty."
+
+[voice]
+locked = "{user} zamkl tuto místnost."
+unlocked = "{user} odemkl tuto místnost."
+denied = "{member} má zakázaný přístup do této místnosti."
+allowed = "{member} má znovu povolený přístup do této místnosti."
+not_in_voice = "Pro použití tohoto příkazu musíš být ve voice kanálu."
+not_temporary = "Tento příkaz funguje jen v dočasné místnosti."
+not_yours = "Tato místnost není pod tvou správou."
+deny_self = "Sám sobě nemůžeš zakázat přístup."
+deny_bot = "Botovi nemůžeš zakázat přístup."
+deny_higher = "Nemůžeš zakázat přístup členovi s vyšší rolí."
+
+[voiceroom]
+create_failed = "Nepodařilo se vytvořit dočasnou místnost pro {user}: {error}"
+created = "Vytvořena dočasná místnost {room} pro {user}."
+deleted = "Smazána prázdná dočasná místnost „{name}“."
+delete_failed = "Nepodařilo se smazat prázdnou místnost {room}: {error}"
+
+[ai]
+not_configured = "AI není na tomto botovi nastavená (v configu chybí provider)."
+off = "AI je na tomto serveru vypnutá."
+other_channel = "AI v tomto kanálu není povolená."
+busy = "AI tu právě odpovídala, zkus to za pár sekund."
+empty_answer = "Nepodařilo se vygenerovat odpověď."
+try_later = "Teď ti nedokážu odpovědět, zkus to později."
+log_failed = "AI nemohla odpovědět v {channel}: {error}"
+prompt_single = "Uživatel {author} říká: {input}"
+prompt_history = "[Historie chatu pro kontext]\n{chat}\n\n[Nová zpráva]\n{author}: {input}\n\nOdpověz přirozeně přímo na tuto Novou zprávu."
+state_on = "zapnutá"
+state_off = "vypnutá"
+all_channels = "všechny"
+mode_sometimes_short = "(občas)"
+mode_always_short = "(vše)"
+status = "AI: **{state}**\nProvider: `{provider}` (model `{model}`)\nKanály: {channels}\nRežim „občas“: {chance} % zpráv, nejvýš jedna odpověď za {interval} s v kanálu."
+on = "AI zapnuta."
+on_warning = "Pozor: {reason}"
+log_on = "{user} zapnul AI."
+off_done = "AI vypnuta."
+log_off = "{user} vypnul AI."
+mode_sometimes = "(občas odpovídá i bez zmínky)"
+mode_always = "(odpovídá na každou zprávu)"
+channel_added = "AI povolena v {channel}{mode}."
+log_channel_added = "{user} povolil AI v {channel}{mode}."
+channel_missing = "Kanál {channel} není v seznamu AI kanálů."
+channel_removed = "Kanál {channel} odebrán."
+log_channel_removed = "{user} odebral {channel} z AI kanálů."
+channels_now_empty = "Seznam je prázdný, AI teď odpovídá ve všech kanálech."
+provider_active = "Aktivní provider: `{active}`. Dostupné: {names}."
+provider_unknown = "Provider `{name}` neznám. Dostupné: {names}."
+provider_switched = "AI provider přepnut na `{name}` (model `{model}`) pro všechny servery."

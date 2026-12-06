@@ -1,0 +1,235 @@
+# English texts. Every key must also exist in cs.toml with the same {placeholders}.
+
+[language]
+set = "The bot's language on this server: **{language}**."
+log = "{user} set the bot's language to **{language}**."
+
+[backup]
+done = "Backup saved: `{name}` ({size} MiB)"
+
+[log]
+set = "Log channel set to {channel}."
+logged = "{user} set the log channel to {channel}."
+
+[channel.add]
+done = "Bot commands now work in {channel}."
+exists = "Channel {channel} is already allowed."
+log = "{user} allowed commands in {channel}."
+
+[channel.remove]
+done = "Channel {channel} removed."
+missing = "Channel {channel} is not in the allowed list."
+now_empty = "The list is empty, so commands now work in every channel."
+log = "{user} removed {channel} from the allowed channels."
+
+[channel.list]
+empty = "The list of allowed channels is empty, commands work in every channel."
+some = "Allowed channels: {channels}."
+
+[role]
+managed = "This role cannot be assigned (it is managed by an integration, or it is @everyone)."
+too_high = "I cannot assign this role: it is as high as or higher than my highest role."
+
+[roleall]
+members_forbidden = "I cannot read the member list. Turn on \"Server Members Intent\" in the Discord Developer Portal (Bot → Privileged Gateway Intents)."
+summary = "Added: **{added}**, already had it: **{skipped}**, failed: **{failed}**."
+log = "{user} gave the role {role} to every member. {summary}"
+done = "Done. {summary}"
+
+[stop.restart]
+reply = "Restarting the bot…"
+log = "{user} requested a restart."
+
+[stop.shutdown]
+reply = "Shutting the bot down…"
+log = "{user} requested a shutdown."
+
+[autorole]
+show = "Auto-role: {role}."
+none = "No auto-role is set."
+set = "Auto-role set to {role}."
+log_set = "{user} set the auto-role to {role}."
+off = "Auto-role turned off."
+log_off = "{user} turned the auto-role off."
+
+gone = "The auto-role no longer exists, the setting was removed."
+failed = "Could not give the auto-role {role} to {member}: {error}"
+
+[event]
+command = "{user} used `/{command}` in {channel}."
+
+[error]
+origin = "`/{command}` ({user} in {channel})"
+log_failed = "Error in {origin}: {error}"
+log_panic = "Crash in {origin}, details are in the crash log."
+log_permissions = "Insufficient permissions: {origin}."
+log_owner_only = "Command for the bot owner only: {origin}."
+generic = "Something went wrong while running the command."
+internal = "An internal error of the bot occurred."
+allowlist = "Bot commands are used in: {channels}."
+not_here = "This command cannot be used here."
+argument = "Invalid command argument."
+updating = "The command is being updated, try again in a moment."
+cooldown = "Wait {seconds} more s."
+bot_permissions = "I am missing permissions: {permissions}."
+admins_only = "This command is for administrators only."
+owner_only = "Only the bot owner can use this command."
+guild_only = "This command can only be used in a server."
+dm_only = "This command can only be used in direct messages."
+nsfw_only = "This command can only be used in an NSFW channel."
+
+[startup]
+online = "The bot is online (version {version})."
+unclean = "⚠️ The previous run ended unexpectedly (crash, kill or power loss)."
+crash_logs = "Crash logs: {names}."
+
+[status]
+unknown = "unknown"
+not_measured = "not measured yet"
+version = "Version: **{value}**"
+uptime = "Uptime: **{value}**"
+memory = "Memory (RSS): **{value}**"
+latency = "Gateway latency: **{value}**"
+servers = "Servers: **{value}**"
+
+[embed]
+not_image = "The attachment must be an image or a GIF."
+sent = "Embed sent to {channel}.{warning}"
+log_sent = "{user} sent an embed: {link}"
+not_ours = "Only an embed sent by the bot can be edited."
+no_embed = "This message has no embed."
+edited = "Embed edited.{warning}"
+log_edited = "{user} edited an embed: {link}"
+bad_color = " The colour `{color}` is not in the form #RRGGBB, the default was used."
+
+[ping]
+result = "Pong! Gateway: **{gateway}**, API: **{api} ms**"
+
+[music]
+not_in_voice = "You have to be in a voice channel."
+playing_elsewhere = "Music is already playing in {channel}."
+queue_full = "The queue is full (at most {max} tracks)."
+not_found = "The track could not be found or loaded."
+added = "Added: **{title}**"
+queued = "Added to the queue at position **{position}**: **{title}**"
+cannot_start = "Could not join the voice channel or start playback."
+queue_empty = "The queue is empty."
+queue_playing = "Now playing: **{title}**"
+queue_next = "Up next (not playing): **{title}**"
+queue_following = "Next in the queue:"
+queue_more = "… and {count} more."
+nothing_playing = "Nothing is playing right now."
+now_playing = "Now playing: **{title}** <{source}>"
+now_paused = "Paused: **{title}** <{source}>"
+now_added_by = "Added by: {user}"
+now_time = "Time: {time}"
+now_remaining = "Left in the queue: **{count}**"
+now_channel = "Voice channel: {channel}"
+already_paused = "Playback is already paused."
+paused = "Playback paused."
+not_paused = "Playback is not paused."
+resumed = "Playback resumed."
+skipped = "Skipped: **{title}**"
+stopped = "Playback stopped, queue cleared."
+no_connect = "I do not have permission to connect to that voice channel."
+no_speak = "I do not have permission to speak in that voice channel."
+bot_not_connected = "I am not connected to a voice channel."
+listeners_only = "Only someone in {channel} can control the music."
+
+unknown_title = "Unknown title"
+announce_playing = "Now playing: **{title}** (added by {user})"
+announce_failed = "Could not play **{title}**."
+left_idle = "Left the voice channel after {minutes} min without music."
+left_alone = "Left the voice channel, nobody was listening."
+resuming = "Resuming playback after the restart."
+
+[jumpscare]
+not_configured = "No sound is set up on this bot."
+not_in_voice = "**{member}** is not in a voice channel."
+busy = "I am already in a voice channel, try again later."
+file_missing = "The sound file is missing, let the bot owner know."
+cannot_join = "Could not join that voice channel."
+done = "Gragas visited **{member}**."
+
+[pero]
+result = "Your size is {size} cm"
+
+[coin]
+heads = "Heads"
+tails = "Tails"
+
+[random]
+result = "The number is: **{number}**"
+
+[eightball]
+no_answers = "I have no answers."
+result = "Question: {question}\n8ball: **{answer}**"
+
+[quote]
+empty = "Write the quote itself first."
+exists = "This quote is already saved."
+saved = "Quote saved."
+none = "No quote is saved yet."
+format = "Legends say: \"{text}\""
+format_author = "Legends say: \"{text}\" – {author}"
+
+[voicerooms]
+default_template = "{name}'s room"
+show_default = "default ({name}'s room)"
+show = "Trigger channel: {channel}, room name: `{template}`."
+show_off = "Temporary rooms are off."
+log_on = "{user} turned on temporary rooms, trigger channel {channel}."
+on = "Done. Joining {channel} creates a temporary room."
+log_off = "{user} turned off temporary rooms."
+off = "Temporary rooms turned off."
+
+[voice]
+locked = "{user} locked this room."
+unlocked = "{user} unlocked this room."
+denied = "{member} is denied access to this room."
+allowed = "{member} is allowed into this room again."
+not_in_voice = "You have to be in a voice channel to use this command."
+not_temporary = "This command only works in a temporary room."
+not_yours = "You do not manage this room."
+deny_self = "You cannot deny access to yourself."
+deny_bot = "You cannot deny access to the bot."
+deny_higher = "You cannot deny access to a member with a higher role."
+
+[voiceroom]
+create_failed = "Could not create a temporary room for {user}: {error}"
+created = "Created the temporary room {room} for {user}."
+deleted = "Deleted the empty temporary room \"{name}\"."
+delete_failed = "Could not delete the empty room {room}: {error}"
+
+[ai]
+not_configured = "AI is not set up on this bot (the config has no provider)."
+off = "AI is turned off on this server."
+other_channel = "AI is not allowed in this channel."
+busy = "AI has just answered here, try again in a few seconds."
+empty_answer = "Could not generate an answer."
+try_later = "I cannot answer you right now, try again later."
+log_failed = "AI could not answer in {channel}: {error}"
+prompt_single = "User {author} says: {input}"
+prompt_history = "[Chat history for context]\n{chat}\n\n[New message]\n{author}: {input}\n\nReply naturally and directly to this New message."
+state_on = "on"
+state_off = "off"
+all_channels = "all"
+mode_sometimes_short = "(sometimes)"
+mode_always_short = "(all)"
+status = "AI: **{state}**\nProvider: `{provider}` (model `{model}`)\nChannels: {channels}\n\"Sometimes\" mode: {chance} % of messages, at most one answer per {interval} s in a channel."
+on = "AI turned on."
+on_warning = "Note: {reason}"
+log_on = "{user} turned AI on."
+off_done = "AI turned off."
+log_off = "{user} turned AI off."
+mode_sometimes = "(also answers without a mention now and then)"
+mode_always = "(answers every message)"
+channel_added = "AI allowed in {channel}{mode}."
+log_channel_added = "{user} allowed AI in {channel}{mode}."
+channel_missing = "Channel {channel} is not in the list of AI channels."
+channel_removed = "Channel {channel} removed."
+log_channel_removed = "{user} removed {channel} from the AI channels."
+channels_now_empty = "The list is empty, so AI now answers in every channel."
+provider_active = "Active provider: `{active}`. Available: {names}."
+provider_unknown = "I do not know the provider `{name}`. Available: {names}."
+provider_switched = "AI provider switched to `{name}` (model `{model}`) for all servers."

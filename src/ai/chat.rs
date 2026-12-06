@@ -14,9 +14,7 @@ use crate::bot::Data;
 use crate::db;
 use crate::db::ai::ReplyMode;
 use crate::guild_log::{self, MAX_MESSAGE_CHARS};
-
-/// Sent when the model returns no text (e.g. blocked by its safety filters).
-pub const EMPTY_ANSWER: &str = "Nepodařilo se vygenerovat odpověď.";
+use crate::i18n::{self, Lang, t};
 
 /// Answers a message that mentions the bot or replies to it, and with `auto_reply_chance`
 /// any message in an auto-reply channel. Failures go to the guild's log channel.
@@ -54,7 +52,8 @@ pub async fn message(ctx: &serenity::Context, data: &Data, message: &Message) ->
 
     // Stops when dropped.
     let _typing = channel.start_typing(&ctx.http);
-    let Err(err) = answer(ctx, ai, &data.pool, message, bot_id).await else {
+    let lang = i18n::guild_lang(&data.pool, &ctx.cache, guild_id).await;
+    let Err(err) = answer(ctx, ai, &data.pool, message, bot_id, lang).await else {
         return Ok(());
     };
     tracing::warn!(%guild_id, %channel, "AI answer failed: {err:#}");
@@ -62,13 +61,16 @@ pub async fn message(ctx: &serenity::Context, data: &Data, message: &Message) ->
         ctx.http.clone(),
         data.pool.clone(),
         guild_id,
-        format!("AI nemohla odpovědět v {}: {err:#}", channel.mention()),
+        t!(
+            lang,
+            "ai.log_failed",
+            channel = channel.mention(),
+            error = format!("{err:#}")
+        ),
     );
     // Silence is fine for an unprompted reply, not when someone asked.
     if addressed {
-        message
-            .reply(ctx, "Teď ti nedokážu odpovědět, zkus to později.")
-            .await?;
+        message.reply(ctx, t!(lang, "ai.try_later")).await?;
     }
     Ok(())
 }
@@ -79,6 +81,7 @@ async fn answer(
     pool: &SqlitePool,
     message: &Message,
     bot_id: serenity::UserId,
+    lang: Lang,
 ) -> Result<()> {
     let history = history(ctx, message.channel_id, Some(message.id), ai).await?;
     let input = readable(ctx, message, &strip_mention(&message.content, bot_id.get()));
@@ -86,7 +89,7 @@ async fn answer(
     let (generated, model) = ai
         .generate(
             &provider,
-            &prompt::build(&history, &author_name(message), &input),
+            &prompt::build(lang, &history, &author_name(message), &input),
         )
         .await?;
     tracing::info!(
@@ -97,8 +100,10 @@ async fn answer(
         finish_reason = generated.finish_reason,
         "AI answered a message"
     );
+    // Also when the model returns no text (e.g. blocked by its safety filters).
+    let empty = t!(lang, "ai.empty_answer");
     let text = match generated.text.trim() {
-        "" => EMPTY_ANSWER,
+        "" => empty.as_str(),
         text => text,
     };
     for (index, part) in prompt::split(text, MAX_MESSAGE_CHARS)
