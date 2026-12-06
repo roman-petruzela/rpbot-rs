@@ -12,7 +12,8 @@ All server-specific settings are stored per server, so one instance can serve se
 Currently implemented:
 
 - Slash commands `/ping` and `/status` (version, uptime, memory, latency, server count)
-- Server administration: per-server log channel, channel allowlist for commands, embed messages
+- Server administration: per-server log channels (general or by kind: members, messages, voice, roles,
+  commands, errors), channel allowlist for commands, embed messages
   (rules, announcements) editable in place, giving a role to every member
 - Auto-role for new members
 - Temporary voice rooms: joining a trigger channel creates a room for the member, empty rooms are
@@ -33,13 +34,13 @@ Currently implemented:
 ## Requirements
 
 - A Discord application with a bot user ([Developer Portal](https://discord.com/developers/applications)).
-  Enable **Server Members Intent** (Bot → Privileged Gateway Intents): the auto-role and `/roleall` need
-  it, and without it the bot cannot connect ("Disallowed intents").
+  Enable **Server Members Intent** and **Message Content Intent** (Bot → Privileged Gateway Intents):
+  the auto-role, `/roleall` and member logs need the first, the text of logged messages and AI need the
+  second. Without them the bot cannot connect ("Disallowed intents").
 - Invite the bot with the `bot` and `applications.commands` scopes and the permissions View Channels,
   Send Messages, Embed Links, Attach Files, Manage Roles (auto-role, `/roleall`, `/voice`; the bot's role
   must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms), Speak (music).
-- Only with AI configured: enable **Message Content Intent** as well (also needed to read the channel
-  history), and give the bot Read Message History.
+- With AI configured, give the bot Read Message History (it reads the channel history).
 - For music: [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a JavaScript runtime it can use for
   YouTube (e.g. deno), e.g. `apk add yt-dlp deno` on Alpine or `pacman -S yt-dlp deno` on Arch. No ffmpeg is needed.
 - To build from source: Rust (stable, 1.94+), a C compiler and `cmake` (libopus is built from source).
@@ -146,7 +147,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 | `/ping` | Gateway and API latency |
 | `/status` | Version, uptime, memory usage, latency, number of servers |
 | `/backup` | Bot owner only. Writes a database snapshot to `database.backup_dir` and replies with its name and size. The file is never sent to Discord (it holds data of every server). |
-| `/log [channel]` | Sets the server's log channel (default: the current one). It receives command usage, command errors, permission denials, admin actions and start-up/crash notices. |
+| `/log [kind] [channel] [remove]` | Sets the server's log channel (default: the current one). Without `kind` it is the general channel: it receives everything that has no channel of its own, plus admin actions, voice room events and start-up/crash notices. With `kind` (members, messages, voice, roles, commands, errors) that kind of event goes to its own channel: joins and leaves, deleted and edited messages (text of the last ~300 messages only, kept in memory), voice joins/leaves/moves, role changes, command usage, command errors. `remove: True` removes the channel again. |
 | `/language <cs\|en>` | Language of the bot's replies and log messages on this server. Until it is chosen, the server's Discord locale decides (Czech for `cs`, English otherwise); servers that already used the bot keep Czech. Command names and descriptions in the `/` menu follow each user's own Discord client language. |
 | `/channel add\|remove\|list` | Channel allowlist. When the list is not empty, commands other than admin ones only work in the listed channels. |
 | `/embed [channel] [image]` | Opens a form (title, text, colour `#RRGGBB`) and posts an embed message, e.g. server rules. The image is uploaded with the message. |

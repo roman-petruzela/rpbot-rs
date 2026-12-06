@@ -110,9 +110,9 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] Všechny odpovědi, chyby, texty do log kanálu a AI promptu přes překlad; popisy příkazů lokalizované pro Discord klienty (`locales/commands.en.toml`)
 
 ## Fáze 11 – Rozdělené logy → v1.2.0
-- [ ] `/log kanál <typ> <kanál>` (typy: členové, zprávy, voice, role, příkazy, chyby); jeden příkaz, ne desítky
-- [ ] Události: připojení/odpojení člena, úprava/smazání zprávy, voice join/leave/move, vytvoření/změna/smazání role, použití příkazu
-- [ ] Omezená cache zpráv (stovky) kvůli textu smazaných zpráv; migrace pro kanály podle typu
+- [x] `/log [typ] [kanál] [vypnout]` (typy: členové, zprávy, voice, role, příkazy, chyby); jeden příkaz, ne desítky
+- [x] Události: připojení/odpojení člena, úprava/smazání zprávy, voice join/leave/move, vytvoření/změna/smazání role, použití příkazu
+- [x] Omezená cache zpráv (stovky) kvůli textu smazaných zpráv; migrace pro kanály podle typu
 
 ## Fáze 12 – Příkazy správce pod `/admin` → v1.3.0
 - [ ] Jeden kořen `/admin` (oprávnění nastavené jednou na kořeni) se skupinami `voicerooms`, `autorole`, `channel`, `log`, `ai`, příkazy `roleall`, `language`, `embed`; `/aiconfig` se zploští (max. 3 úrovně)

@@ -19,7 +19,8 @@ from a server to a low-power device such as a Raspberry Pi or an old phone, mana
 | `music/` | Music playback with songbird: `Music` (queue playback, track end handling, disconnect timers, resume after restart, `/jumpscare` sound), `leave_all` on shutdown |
 | `voice_rooms.rs` | Temporary voice rooms: creating, deleting empty ones, clean-up when a guild becomes available |
 | `i18n.rs` | Translations: `Lang` (cs, en), `t!` macro, per-guild language lookup, English command descriptions for Discord; texts live in `locales/*.toml` |
-| `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
+| `guild_log.rs` | Per-guild Discord log channels (general + one per `LogKind`): sends messages in the background, forgets deleted channels |
+| `audit.rs` | Gateway events written to the log channels (members, messages, voice, roles) and the in-memory message cache |
 | `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`, `music`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
 | `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/jumpscare`; `ai`: `/ai`, `/aiconfig`; `music`: `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`) |
@@ -70,8 +71,8 @@ which is not crash-safe and cannot hold per-guild data.
 4. Open the database and apply migrations. With `import-legacy` the import runs now and the process
    exits without connecting to Discord (no token needed).
 5. Build the poise framework and connect to the gateway with only the intents in use: `GUILDS`,
-   `GUILD_MEMBERS` (privileged, auto-role) and `GUILD_VOICE_STATES` (voice rooms, music); with an AI provider
-   configured also `GUILD_MESSAGES` and `MESSAGE_CONTENT` (privileged). A missing AI API key variable
+   `GUILD_MEMBERS` (privileged, auto-role and member logs), `GUILD_VOICE_STATES` (voice rooms, music, voice logs),
+   `GUILD_MESSAGES` and `MESSAGE_CONTENT` (privileged, message logs and AI). A missing AI API key variable
    stops the start here.
 6. Before connecting, `main` checks and recreates the run marker `logs/rpbot.running`
    (see *Shutdown and failures*).
@@ -192,9 +193,22 @@ language, which is why this does not depend on the guild's language. Not transla
 (`/embed` form), the default 8ball answers and quotes (data), the system prompt of the AI (`config.toml`),
 and tracing logs (English).
 
-## Discord log channel
+## Discord log channels
 
-`guild_log::send` reads the guild's `log_channel_id` and posts in a spawned task, so commands never wait
+A guild has a general log channel (`guild_settings.log_channel_id`) and may give a kind of event its own
+channel (`log_channels`, kinds in `LogKind`: members, messages, voice, roles, commands, errors). A message of a
+kind goes to that kind's channel, otherwise to the general one, otherwise nowhere; `/log` sets both. Command
+usage and command errors are logged by `bot.rs` as `commands` and `errors`; everything else a command or the
+bot does for the guild (admin actions, voice rooms, auto-role failures) uses the general channel.
+
+`audit.rs` turns gateway events into log lines (`guild_log::event` builds the text only when a channel exists,
+in the guild's language). Discord sends no text with a deleted or edited message, so `Data.messages` is a
+`MessageCache`: the last 300 guild messages (1000 characters each) in memory, never in the database, empty
+after a restart. A deleted message that is not in it is logged without text; edits are logged only when the
+remembered text changed; the bot's own messages and bots' voice activity are skipped. Bulk deletes and
+member updates are not logged.
+
+`guild_log::send` reads the channel and posts in a spawned task, so commands never wait
 for it and a failure only produces a warning in the log file. `send_now` awaits delivery (used right before
 shutting down), `broadcast` posts to every guild's log channel (start-up notice). Mentions are rendered but
 never ping anyone, text is cut to Discord's 2000 characters. If Discord answers *Unknown Channel* (10003),
@@ -277,7 +291,7 @@ Files in `deploy/` (also in the release archive), installation steps are in the 
 | AI over plain HTTP (`reqwest`) | Three small JSON APIs; reuses serenity's HTTP stack | Provider SDK crates (immature, many dependencies) |
 | `AiProvider` as a trait object | Provider chosen by name from config at runtime, easy to add one | Enum over providers, generics |
 | AI provider bot-wide, owner-only | The owner pays for the API keys; admins only switch AI on/off and pick channels | Provider per server chosen by its admins |
-| Message Content intent only with AI configured | Bots without AI need no extra portal switch | Always on (like `GUILD_MEMBERS`) |
+| Message Content intent always on | Message logs need the text of deleted and edited messages, AI needs it too | Only with AI configured (bots without AI would lose message logs) |
 | `/ai` and `/aiconfig` as two commands | Discord sets visibility per top-level command; `/ai` is for everyone, `/aiconfig` for admins | `/ai ask` under an admin-only `/ai` |
 | songbird 0.6 for voice | Official serenity voice library with DAVE support, no ffmpeg needed | lavalink (separate Java server), ffmpeg pipeline (Python bot) |
 | Music queue in SQLite, own playback loop | One source of truth that survives crashes and restarts | songbird `builtin-queue` mirrored to the database (two states to keep in sync), JSON file (Python bot) |
