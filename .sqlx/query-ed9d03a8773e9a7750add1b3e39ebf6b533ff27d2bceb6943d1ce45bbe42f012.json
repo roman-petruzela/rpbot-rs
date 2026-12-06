@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM log_channels WHERE guild_id = ? AND kind = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ed9d03a8773e9a7750add1b3e39ebf6b533ff27d2bceb6943d1ce45bbe42f012"
+}

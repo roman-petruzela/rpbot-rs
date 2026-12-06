@@ -10,6 +10,18 @@ done = "Backup saved: `{name}` ({size} MiB)"
 [log]
 set = "Log channel set to {channel}."
 logged = "{user} set the log channel to {channel}."
+set_kind = "Logs of kind **{kind}** now go to {channel}."
+logged_kind = "{user} set the log channel for **{kind}** to {channel}."
+off = "General log channel removed."
+off_kind = "**{kind}** no longer has its own channel; its logs go to the general one (if set)."
+
+[log.kind]
+members = "members"
+messages = "messages"
+voice = "voice"
+roles = "roles"
+commands = "commands"
+errors = "errors"
 
 [channel.add]
 done = "Bot commands now work in {channel}."
@@ -54,6 +66,24 @@ log_off = "{user} turned the auto-role off."
 
 gone = "The auto-role no longer exists, the setting was removed."
 failed = "Could not give the auto-role {role} to {member}: {error}"
+
+[audit]
+no_text = "*(no text)*"
+member_joined = "{user} (`{name}`) joined the server."
+member_left = "{user} (`{name}`) left the server."
+message_deleted = "Message by {user} in {channel} was deleted:\n{content}"
+message_deleted_unknown = "A message in {channel} was deleted (content unknown)."
+message_edited = "{user} edited a message in {channel} (<{link}>):\nBefore: {old}\nAfter: {new}"
+voice_joined = "{user} joined {channel}."
+voice_left = "{user} left {channel}."
+voice_moved = "{user} moved from {from} to {to}."
+role_created = "Role {role} (`{name}`) was created."
+role_deleted = "Role `{name}` was deleted."
+role_changed = "Role {role} changed: {changes}."
+role_name = "name `{old}` → `{new}`"
+role_color = "colour {old} → {new}"
+role_perms_added = "permissions added: {permissions}"
+role_perms_removed = "permissions removed: {permissions}"
 
 [event]
 command = "{user} used `/{command}` in {channel}."
