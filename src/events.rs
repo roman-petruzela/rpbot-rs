@@ -5,7 +5,7 @@ use poise::serenity_prelude::{self as serenity, FullEvent, Mentionable};
 use crate::bot::{Data, Error, UNKNOWN_ROLE, discord_error_code};
 use crate::db::settings;
 use crate::i18n::{self, t};
-use crate::{guild_log, voice_rooms};
+use crate::{audit, guild_log, voice_rooms};
 
 /// Called by poise for every gateway event. Errors are only written to the log file.
 pub async fn handle(
@@ -13,9 +13,23 @@ pub async fn handle(
     event: &FullEvent,
 ) -> Result<(), Error> {
     match event {
-        FullEvent::GuildMemberAddition { new_member } => auto_role(framework, new_member).await,
+        FullEvent::GuildMemberAddition { new_member } => {
+            audit::member_joined(framework.serenity_context, framework.user_data, new_member).await;
+            auto_role(framework, new_member).await
+        }
+        FullEvent::GuildMemberRemoval { guild_id, user, .. } => {
+            audit::member_left(
+                framework.serenity_context,
+                framework.user_data,
+                *guild_id,
+                user,
+            )
+            .await;
+            Ok(())
+        }
         FullEvent::VoiceStateUpdate { old, new } => {
             let ctx = framework.serenity_context;
+            audit::voice(ctx, framework.user_data, old.as_ref(), new).await;
             framework.user_data.music.voice_state_update(new).await;
             voice_rooms::voice_state_update(ctx, framework.user_data, old.as_ref(), new).await
         }
@@ -28,7 +42,43 @@ pub async fn handle(
         }
         FullEvent::Message { new_message } => {
             let ctx = framework.serenity_context;
+            audit::message_created(framework.user_data, new_message);
             crate::ai::chat::message(ctx, framework.user_data, new_message).await
+        }
+        FullEvent::MessageDelete {
+            channel_id,
+            deleted_message_id,
+            guild_id,
+        } => {
+            let (ctx, data) = (framework.serenity_context, framework.user_data);
+            audit::message_deleted(ctx, data, *channel_id, *deleted_message_id, *guild_id).await;
+            Ok(())
+        }
+        FullEvent::MessageUpdate { event, .. } => {
+            audit::message_edited(framework.serenity_context, framework.user_data, event).await;
+            Ok(())
+        }
+        FullEvent::GuildRoleCreate { new } => {
+            audit::role_created(framework.serenity_context, framework.user_data, new).await;
+            Ok(())
+        }
+        FullEvent::GuildRoleUpdate {
+            old_data_if_available,
+            new,
+        } => {
+            let (ctx, data) = (framework.serenity_context, framework.user_data);
+            audit::role_updated(ctx, data, old_data_if_available.as_ref(), new).await;
+            Ok(())
+        }
+        FullEvent::GuildRoleDelete {
+            guild_id,
+            removed_role_id,
+            removed_role_data_if_available,
+        } => {
+            let (ctx, data) = (framework.serenity_context, framework.user_data);
+            let old = removed_role_data_if_available.as_ref();
+            audit::role_deleted(ctx, data, *guild_id, *removed_role_id, old).await;
+            Ok(())
         }
         _ => Ok(()),
     }

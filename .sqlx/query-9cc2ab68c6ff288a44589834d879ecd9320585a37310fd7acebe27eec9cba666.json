@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO log_channels (guild_id, kind, channel_id) VALUES (?, ?, ?)\n         ON CONFLICT (guild_id, kind) DO UPDATE SET channel_id = excluded.channel_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "9cc2ab68c6ff288a44589834d879ecd9320585a37310fd7acebe27eec9cba666"
+}

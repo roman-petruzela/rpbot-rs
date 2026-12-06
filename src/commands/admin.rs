@@ -7,6 +7,7 @@ use poise::ChoiceParameter as _;
 use poise::serenity_prelude::{self as serenity, Mentionable};
 
 use crate::bot::{self, Context, Error, channel_mentions};
+use crate::db::log_channels::LogKind;
 use crate::db::{self, channels, settings::GuildSettings};
 use crate::guild_log;
 use crate::i18n::{self, Lang, t};
@@ -37,7 +38,7 @@ pub async fn backup(ctx: Context<'_>) -> Result<(), Error> {
     reply(ctx, &content).await
 }
 
-/// Nastaví kanál pro logy bota (bez argumentu tento kanál).
+/// Nastaví kanál pro logy bota, i zvlášť pro druh událostí (bez kanálu tento kanál).
 #[poise::command(
     slash_command,
     category = "admin",
@@ -47,33 +48,76 @@ pub async fn backup(ctx: Context<'_>) -> Result<(), Error> {
 )]
 pub async fn log(
     ctx: Context<'_>,
+    #[rename = "typ"]
+    #[description = "Druh událostí (bez něj obecný kanál)"]
+    kind: Option<LogKind>,
     #[rename = "kanál"]
     #[description = "Kanál pro logy"]
     #[channel_types("Text", "News")]
     channel: Option<serenity::GuildChannel>,
+    #[rename = "vypnout"]
+    #[description = "Zrušit nastavený kanál místo nastavení"]
+    off: Option<bool>,
 ) -> Result<(), Error> {
     let guild_id = ctx
         .guild_id()
         .context("guild-only command without a guild")?;
-    let channel_id = channel.map_or(ctx.channel_id(), |channel| channel.id);
-    let settings = GuildSettings {
-        log_channel_id: Some(channel_id.get() as i64),
-        ..Default::default()
-    };
-    db::settings::merge(&ctx.data().pool, guild_id.get() as i64, &settings).await?;
-    tracing::info!(%guild_id, %channel_id, "log channel set");
+    let id = guild_id.get() as i64;
+    let pool = &ctx.data().pool;
     let lang = i18n::lang(ctx).await;
+    if off.unwrap_or(false) {
+        let text = match kind {
+            Some(kind) => {
+                db::log_channels::clear(pool, id, kind).await?;
+                t!(lang, "log.off_kind", kind = kind.label(lang))
+            }
+            None => {
+                if let Some(channel) = db::settings::log_channel(pool, id).await? {
+                    db::settings::clear_log_channel(pool, id, channel).await?;
+                }
+                t!(lang, "log.off")
+            }
+        };
+        tracing::info!(%guild_id, kind = kind.map(LogKind::code), "log channel removed");
+        return reply(ctx, &text).await;
+    }
+    let channel_id = channel.map_or(ctx.channel_id(), |channel| channel.id);
     let channel = channel_id.mention();
-    reply(ctx, &t!(lang, "log.set", channel = channel)).await?;
-    guild_log::send(
-        ctx,
-        t!(
-            lang,
-            "log.logged",
-            user = ctx.author().mention(),
-            channel = channel
-        ),
-    );
+    let (answer, logged) = match kind {
+        Some(kind) => {
+            db::log_channels::set(pool, id, kind, channel_id.get() as i64).await?;
+            let label = kind.label(lang);
+            (
+                t!(lang, "log.set_kind", kind = label, channel = channel),
+                t!(
+                    lang,
+                    "log.logged_kind",
+                    kind = label,
+                    user = ctx.author().mention(),
+                    channel = channel
+                ),
+            )
+        }
+        None => {
+            let settings = GuildSettings {
+                log_channel_id: Some(channel_id.get() as i64),
+                ..Default::default()
+            };
+            db::settings::merge(pool, id, &settings).await?;
+            (
+                t!(lang, "log.set", channel = channel),
+                t!(
+                    lang,
+                    "log.logged",
+                    user = ctx.author().mention(),
+                    channel = channel
+                ),
+            )
+        }
+    };
+    tracing::info!(%guild_id, %channel_id, kind = kind.map(LogKind::code), "log channel set");
+    reply(ctx, &answer).await?;
+    guild_log::send(ctx, logged);
     Ok(())
 }
 

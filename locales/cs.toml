@@ -11,6 +11,18 @@ done = "Záloha uložena: `{name}` ({size} MiB)"
 [log]
 set = "Logovací kanál nastaven na {channel}."
 logged = "Logovací kanál nastavil {user} na {channel}."
+set_kind = "Logy druhu **{kind}** půjdou do {channel}."
+logged_kind = "Logovací kanál druhu **{kind}** nastavil {user} na {channel}."
+off = "Obecný logovací kanál zrušen."
+off_kind = "Druh **{kind}** už nemá vlastní kanál, logy půjdou do obecného (pokud je nastavený)."
+
+[log.kind]
+members = "členové"
+messages = "zprávy"
+voice = "voice"
+roles = "role"
+commands = "příkazy"
+errors = "chyby"
 
 [channel.add]
 done = "Příkazy bota teď fungují v {channel}."
@@ -55,6 +67,24 @@ log_off = "{user} vypnul auto-roli."
 
 gone = "Auto-role už neexistuje, nastavení bylo zrušeno."
 failed = "Nepodařilo se přidělit auto-roli {role} členovi {member}: {error}"
+
+[audit]
+no_text = "*(bez textu)*"
+member_joined = "{user} (`{name}`) se připojil na server."
+member_left = "{user} (`{name}`) opustil server."
+message_deleted = "Zpráva od {user} v {channel} byla smazána:\n{content}"
+message_deleted_unknown = "Zpráva v {channel} byla smazána (obsah neznámý)."
+message_edited = "{user} upravil zprávu v {channel} (<{link}>):\nPřed: {old}\nPo: {new}"
+voice_joined = "{user} se připojil do {channel}."
+voice_left = "{user} opustil {channel}."
+voice_moved = "{user} přešel z {from} do {to}."
+role_created = "Vytvořena role {role} (`{name}`)."
+role_deleted = "Smazána role `{name}`."
+role_changed = "Role {role} změněna: {changes}."
+role_name = "název `{old}` → `{new}`"
+role_color = "barva {old} → {new}"
+role_perms_added = "přidaná oprávnění: {permissions}"
+role_perms_removed = "odebraná oprávnění: {permissions}"
 
 [event]
 command = "Příkaz `/{command}` použil {user} v {channel}."

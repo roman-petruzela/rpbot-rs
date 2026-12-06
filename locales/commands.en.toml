@@ -12,11 +12,19 @@ description = "Shows the bot's status (version, uptime, memory, latency)."
 description = "Creates a database backup on the bot's disk."
 
 [cmd.log]
-description = "Sets the channel for bot logs (this channel by default)."
+description = "Sets a log channel, optionally for one kind of event (this channel by default)."
+
+[cmd.log.params."typ"]
+name = "kind"
+description = "Kind of events (without it: the general log channel)"
 
 [cmd.log.params."kanál"]
 name = "channel"
 description = "Log channel"
+
+[cmd.log.params."vypnout"]
+name = "remove"
+description = "Remove the log channel instead of setting it"
 
 [cmd.channel]
 description = "Channels where bot commands work (empty list = everywhere)."

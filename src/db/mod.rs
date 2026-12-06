@@ -6,6 +6,7 @@
 pub mod ai;
 pub mod channels;
 pub mod eight_ball;
+pub mod log_channels;
 pub mod music;
 pub mod quotes;
 pub mod settings;

@@ -13,6 +13,7 @@ use sqlx::SqlitePool;
 use crate::ai::Ai;
 use crate::config::Config;
 use crate::db::channels;
+use crate::db::log_channels::LogKind;
 use crate::guild_log;
 use crate::i18n::{self, Lang, t};
 use crate::music::Music;
@@ -25,6 +26,8 @@ pub struct Data {
     /// `None` when no AI provider is configured.
     pub ai: Option<Ai>,
     pub music: Music,
+    /// Recent messages, for logging the text of deleted and edited ones.
+    pub messages: crate::audit::MessageCache,
 }
 
 pub type Error = anyhow::Error;
@@ -80,7 +83,6 @@ pub async fn run(
     let started_at = Instant::now();
     let backup_dir = config.database.backup_dir.clone();
     let ai = Ai::new(&config.ai)?;
-    let ai_enabled = ai.is_some();
     let music_config = config.music.clone();
     // Created before the client, so the shutdown signal handler can leave voice channels too.
     let songbird = songbird::Songbird::serenity();
@@ -99,8 +101,9 @@ pub async fn run(
             pre_command: |ctx| {
                 Box::pin(async move {
                     let lang = i18n::lang(ctx).await;
-                    guild_log::send(
+                    guild_log::send_kind(
                         ctx,
+                        LogKind::Commands,
                         t!(
                             lang,
                             "event.command",
@@ -143,22 +146,21 @@ pub async fn run(
                     backup_dir,
                     ai,
                     music,
+                    messages: Default::default(),
                 })
             })
         })
         .build();
 
-    // Only what is used: GUILD_MEMBERS (privileged, "Server Members Intent" in the Developer
-    // Portal) for the auto-role on join, GUILD_VOICE_STATES for temporary voice rooms and music.
-    let mut intents = serenity::GatewayIntents::GUILDS
+    // Only what is used. The privileged ones ("Server Members Intent" and "Message Content
+    // Intent" in the Developer Portal): GUILD_MEMBERS for the auto-role and member logs,
+    // MESSAGE_CONTENT for the text of logged messages and for AI. GUILD_VOICE_STATES is for
+    // temporary voice rooms, music and voice logs.
+    let intents = serenity::GatewayIntents::GUILDS
         | serenity::GatewayIntents::GUILD_MEMBERS
-        | serenity::GatewayIntents::GUILD_VOICE_STATES;
-    // AI reads messages and the channel history. MESSAGE_CONTENT is privileged ("Message
-    // Content Intent" in the Developer Portal), so it is only requested when AI is configured.
-    if ai_enabled {
-        intents |=
-            serenity::GatewayIntents::GUILD_MESSAGES | serenity::GatewayIntents::MESSAGE_CONTENT;
-    }
+        | serenity::GatewayIntents::GUILD_VOICE_STATES
+        | serenity::GatewayIntents::GUILD_MESSAGES
+        | serenity::GatewayIntents::MESSAGE_CONTENT;
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
         .register_songbird_with(songbird.clone())
@@ -306,7 +308,7 @@ async fn on_error(error: FrameworkError<'_, Data, Error>) {
         tracing::warn!(command, "cannot send error reply: {err}");
     }
     if let Some(text) = log {
-        guild_log::send(ctx, text);
+        guild_log::send_kind(ctx, LogKind::Errors, text);
     }
 }
 
@@ -360,7 +362,7 @@ pub fn channel_mentions(ids: &[i64]) -> String {
 
 /// Permission names as shown in the Czech Discord client; unknown ones, and every permission
 /// in other languages, use Serenity's English names.
-fn permission_names(lang: Lang, permissions: serenity::Permissions) -> String {
+pub(crate) fn permission_names(lang: Lang, permissions: serenity::Permissions) -> String {
     use serenity::Permissions as P;
     permissions
         .iter()
