@@ -23,22 +23,22 @@ Currently implemented:
   `/ai`, optionally joins conversations in chosen channels; uses the recent channel history as context
 - Music from YouTube and other sites (via yt-dlp): queue per server that survives a restart, the bot
   leaves when the queue is empty or nobody listens; `/jumpscare` plays a sound to a member
-- Czech and English, chosen per server with `/language`: replies, log messages and the command list in
+- Czech and English, chosen per server with `/admin language`: replies, log messages and the command list in
   Discord; ephemeral error replies for every kind of command error
-- SQLite database for runtime data (migrations applied on start), `/backup` for the bot owner
+- SQLite database for runtime data (migrations applied on start), `/admin bot backup`
 - One-time import of data from the Python bot
 - Console logging plus daily rotated log files, crash logs on panic, a warning in the log channels
   after an unexpected exit
-- Graceful shutdown on SIGTERM / SIGINT, `/restart` and `/shutdown` for the bot owner
+- Graceful shutdown on SIGTERM / SIGINT, `/admin bot restart` and `/admin bot shutdown`
 
 ## Requirements
 
 - A Discord application with a bot user ([Developer Portal](https://discord.com/developers/applications)).
   Enable **Server Members Intent** and **Message Content Intent** (Bot → Privileged Gateway Intents):
-  the auto-role, `/roleall` and member logs need the first, the text of logged messages and AI need the
+  the auto-role, `/admin roleall` and member logs need the first, the text of logged messages and AI need the
   second. Without them the bot cannot connect ("Disallowed intents").
 - Invite the bot with the `bot` and `applications.commands` scopes and the permissions View Channels,
-  Send Messages, Embed Links, Attach Files, Manage Roles (auto-role, `/roleall`, `/voice`; the bot's role
+  Send Messages, Embed Links, Attach Files, Manage Roles (auto-role, `/admin roleall`, `/voice`; the bot's role
   must be above the roles it gives out), Manage Channels, Move Members and Connect (voice rooms), Speak (music).
 - With AI configured, give the bot Read Message History (it reads the channel history).
 - For music: [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a JavaScript runtime it can use for
@@ -101,8 +101,8 @@ install -m 755 deploy/rpbot.openrc /etc/init.d/rpbot
 rc-update add rpbot default && rc-service rpbot start
 ```
 
-Exit codes: `/shutdown` exits with 0 and the bot stays stopped, `/restart` (75), errors and crashes
-start it again after 5 s. OpenRC's `supervise-daemon` would restart after `/shutdown` too, which is why
+Exit codes: `/admin bot shutdown` exits with 0 and the bot stays stopped, `/admin bot restart` (75), errors and crashes
+start it again after 5 s. OpenRC's `supervise-daemon` would restart after `/admin bot shutdown` too, which is why
 `rpbot-supervise` exists.
 
 A device that sleeps (phone, laptop) must not suspend, otherwise the bot loses its connection.
@@ -129,7 +129,7 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 - `RPBOT_CONFIG` – path to the config file (default `config.toml` in the working directory).
 - `RUST_LOG` – overrides `logging.level`, e.g. `RUST_LOG=debug,serenity=warn`.
 - `database.path` – SQLite database file (default `data/rpbot.db`), created on first start.
-- `database.backup_dir` – where `/backup` writes snapshots (default `data/backups`).
+- `database.backup_dir` – where `/admin bot backup` writes snapshots (default `data/backups`).
 - `discord.dev_guild_id` – register slash commands only in one server (instant updates, useful for testing).
   Without it commands are registered globally.
 - `[ai]` – history window, auto-reply chance, rate limit, timeout and retries; `[ai.providers.<name>]` –
@@ -146,15 +146,15 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 |---|---|
 | `/ping` | Gateway and API latency |
 | `/status` | Version, uptime, memory usage, latency, number of servers |
-| `/backup` | Bot owner only. Writes a database snapshot to `database.backup_dir` and replies with its name and size. The file is never sent to Discord (it holds data of every server). |
-| `/log [kind] [channel] [remove]` | Sets the server's log channel (default: the current one). Without `kind` it is the general channel: it receives everything that has no channel of its own, plus admin actions, voice room events and start-up/crash notices. With `kind` (members, messages, voice, roles, commands, errors) that kind of event goes to its own channel: joins and leaves, deleted and edited messages (text of the last ~300 messages only, kept in memory), voice joins/leaves/moves, role changes, command usage, command errors. `remove: True` removes the channel again. |
-| `/language <cs\|en>` | Language of the bot's replies and log messages on this server. Until it is chosen, the server's Discord locale decides (Czech for `cs`, English otherwise); servers that already used the bot keep Czech. Command names and descriptions in the `/` menu follow each user's own Discord client language. |
-| `/channel add\|remove\|list` | Channel allowlist. When the list is not empty, commands other than admin ones only work in the listed channels. |
-| `/embed [channel] [image]` | Opens a form (title, text, colour `#RRGGBB`) and posts an embed message, e.g. server rules. The image is uploaded with the message. |
+| `/admin bot backup` | Writes a database snapshot to `database.backup_dir` and replies with its name and size. The file is never sent to Discord (it holds data of every server). |
+| `/admin log [kind] [channel] [remove]` | Sets the server's log channel (default: the current one). Without `kind` it is the general channel: it receives everything that has no channel of its own, plus admin actions, voice room events and start-up/crash notices. With `kind` (members, messages, voice, roles, commands, errors) that kind of event goes to its own channel: joins and leaves, deleted and edited messages (text of the last ~300 messages only, kept in memory), voice joins/leaves/moves, role changes, command usage, command errors. `remove: True` removes the channel again. |
+| `/admin language <cs\|en>` | Language of the bot's replies and log messages on this server. Until it is chosen, the server's Discord locale decides (Czech for `cs`, English otherwise); servers that already used the bot keep Czech. Command names and descriptions in the `/` menu follow each user's own Discord client language. |
+| `/admin channel add\|remove\|list` | Channel allowlist. When the list is not empty, commands other than admin ones only work in the listed channels. |
+| `/admin embed [channel] [image]` | Opens a form (title, text, colour `#RRGGBB`) and posts an embed message, e.g. server rules. The image is uploaded with the message. |
 | *Upravit embed* | Message context menu (right click → Apps). Edits an embed posted by the bot, keeping its image. |
-| `/roleall <role>` | Gives a role to every member except bots. Needs Server Members Intent and Manage Roles. |
-| `/autorole show\|set\|off` | Role every new member gets when joining the server. |
-| `/voicerooms show\|set <channel> [name]\|off` | Temporary voice rooms. Joining the trigger channel creates a room next to it with the trigger channel's permissions and moves the member there; `{name}` in the name is the member's display name (default `Místnost {name}`). Empty rooms are deleted. |
+| `/admin roleall <role>` | Gives a role to every member except bots. Needs Server Members Intent and Manage Roles. |
+| `/admin autorole show\|set\|off` | Role every new member gets when joining the server. |
+| `/admin voicerooms show\|set <channel> [name]\|off` | Temporary voice rooms. Joining the trigger channel creates a room next to it with the trigger channel's permissions and moves the member there; `{name}` in the name is the member's display name (default `Místnost {name}`). Empty rooms are deleted. |
 | `/voice lock` | For the room owner (works in the room's own chat even when the channel allowlist is set): locks / unlocks the room for everyone else. |
 | `/voice deny <member>` | For the room owner: denies / allows one member (a denied member in the room is disconnected). |
 | `/pero` | Random size 1–30 cm. |
@@ -164,27 +164,30 @@ scripts/deploy.sh user@host --local aarch64-unknown-linux-musl  # build here and
 | `/quote add <quote> [author]` | Saves a quote of this server; the author defaults to you. |
 | `/quote random` | Random quote of this server. Replies repeating member text never ping anyone. |
 | `/ai <question>` | Asks the AI; the recent messages of the channel are sent along as context. The bot also answers when mentioned or replied to. |
-| `/aiconfig status\|on\|off` | AI in this server (off by default), active provider and model, AI channels. |
-| `/aiconfig channel add <channel> [odpovídání]\|remove <channel>` | Channels where AI answers (empty list = all). `odpovídání`: *Jen na zmínku* (default), *Občas i bez zmínky* (unprompted with probability `ai.auto_reply_chance`) or *Na každou zprávu* (every message, still limited by `ai.min_interval_secs`). |
-| `/aiconfig provider [name]` | Bot owner only. Switches the AI provider for every server (without a name lists the providers). |
+| `/admin ai status\|on\|off` | AI in this server (off by default), active provider and model, AI channels. |
+| `/admin ai channel-add <channel> [odpovídání]\|channel-remove <channel>` | Channels where AI answers (empty list = all). `odpovídání`: *Jen na zmínku* (default), *Občas i bez zmínky* (unprompted with probability `ai.auto_reply_chance`) or *Na každou zprávu* (every message, still limited by `ai.min_interval_secs`). |
+| `/admin bot provider [name]` | Switches the AI provider for every server (without a name lists the providers; the providers are the ones in `config.toml`). |
 | `/play <track>` | Plays a URL (YouTube, SoundCloud, … anything yt-dlp knows) or the first YouTube search result in your voice channel, or adds it to the queue. |
 | `/queue` | The track playing and the next ones. |
 | `/nowplaying` | Current track, who added it, position, tracks left. |
 | `/pause`, `/resume`, `/skip` | Control playback; only for members in the bot's voice channel. |
 | `/stop` | Stops playback, clears the queue and leaves; only for members in the bot's voice channel. |
 | `/jumpscare <member>` | Joins the member's voice channel, plays `music.jumpscare_sound` and leaves (not while music plays). |
-| `/restart`, `/shutdown` | Bot owner only. `/shutdown` exits with code 0, `/restart` with code 75 so the service manager starts the bot again. |
+| `/admin bot restart`, `/admin bot shutdown` | `restart` exits with code 75 so the service manager starts the bot again (any admin; a short outage for every server). `shutdown` exits with code 0 and the bot stays stopped until someone starts it on the host, so it only works for the bot owner. |
 
-All commands except `/ping`, `/status`, `/voice`, `/ai`, the music and the fun commands require the Administrator permission (Discord hides them from
-other members); `/backup`, `/restart`, `/shutdown` and `/aiconfig provider` additionally only work for the bot owner.
+Everything that changes settings is under `/admin`, which needs the Administrator permission: Discord hides it from
+other members, and the *Upravit embed* menu is hidden the same way. `/ping`, `/status`, `/voice`, `/ai`, the music
+and the fun commands are for everyone. The `/admin bot` commands (`restart`, `backup`, `provider`) affect every server the
+bot is in, so give the Administrator permission only to people you trust; `/admin bot shutdown` additionally only
+works for the bot owner.
 Replies to admin commands are only visible to the person who used them.
 
 ### Exit codes
 
 | Code | Meaning |
 |---|---|
-| 0 | Stopped on purpose (SIGTERM / SIGINT, `/shutdown`) – do not restart |
-| 75 | `/restart` – start again |
+| 0 | Stopped on purpose (SIGTERM / SIGINT, `/admin bot shutdown`) – do not restart |
+| 75 | `/admin bot restart` – start again |
 | 1 | Fatal error (e.g. invalid token, lost gateway) – start again |
 
 ## Database
@@ -192,7 +195,7 @@ Replies to admin commands are only visible to the person who used them.
 All data changed by commands at runtime lives in SQLite (`database.path`). Migrations are embedded in the
 binary and applied automatically on start; there is nothing to run by hand when upgrading.
 
-- Back up with `/backup` (consistent snapshot while the bot runs). Do not copy `rpbot.db` alone while the
+- Back up with `/admin bot backup` (consistent snapshot while the bot runs). Do not copy `rpbot.db` alone while the
   bot is running – recent changes may still be in `rpbot.db-wal`.
 - To restore, stop the bot and replace `rpbot.db` with a backup file (delete `rpbot.db-wal` and `rpbot.db-shm`).
 

@@ -115,10 +115,10 @@ Referenční implementace: `../rpbot-py` (cogs: admin, auto, fun, voice, ai, mus
 - [x] Omezená cache zpráv (stovky) kvůli textu smazaných zpráv; migrace pro kanály podle typu
 
 ## Fáze 12 – Příkazy správce pod `/admin` → v1.3.0
-- [ ] Jeden kořen `/admin` (oprávnění nastavené jednou na kořeni) se skupinami `voicerooms`, `autorole`, `channel`, `log`, `ai`, příkazy `roleall`, `language`, `embed`; `/aiconfig` se zploští (max. 3 úrovně)
-- [ ] Příkazy majitele bota (`restart`, `shutdown`, `backup`, `ai provider`) zůstávají s kontrolou majitele; dořešit viditelnost (jen na serveru majitele)
-- [ ] Kontextové menu `Upravit embed` zůstává samostatně (Discord ho do skupin nepustí)
-- [ ] Nekompatibilní změna názvů příkazů, vydává se přesto jako minor (rozhodnutí majitele); README, lokalizace příkazů a dokumentace
+- [x] Jeden kořen `/admin` (oprávnění nastavené jednou na kořeni) se skupinami `voicerooms`, `autorole`, `channel`, `log`, `ai`, příkazy `roleall`, `language`, `embed`; `/aiconfig` se zploští (max. 3 úrovně)
+- [x] `/admin bot restart|backup|provider` pro každého admina, `shutdown` jen majitel (rozhodnutí: žádné `/owner`, žádný `owner_guild_id`)
+- [x] Kontextové menu `Upravit embed` zůstává samostatně (Discord ho do skupin nepustí)
+- [x] Nekompatibilní změna názvů příkazů, vydává se přesto jako minor (rozhodnutí majitele); README, lokalizace příkazů a dokumentace
 
 ## Fáze 13 – Paměť AI → v1.4.0
 - [ ] Tabulka faktů per server + uživatel; AI sama vybírá fakta z rozhovorů a přidává je do promptu
