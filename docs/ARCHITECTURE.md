@@ -23,7 +23,7 @@ from a server to a low-power device such as a Raspberry Pi or an old phone, mana
 | `audit.rs` | Gateway events written to the log channels (members, messages, voice, roles) and the in-memory message cache |
 | `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`, `music`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
-| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`; `autorole`; `voice`: `/voicerooms`, `/voice`; `embed`: `/embed`, *Upravit embed*; `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/jumpscare`; `ai`: `/ai`, `/aiconfig`; `music`: `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`) |
+| `commands/` | Slash commands grouped by feature (`core`: `/ping`, `/status`; `admin`: the `/admin` root with `log`, `channel`, `roleall`, `language` and `bot` (`restart`, `shutdown`, `backup`); the other `/admin` groups live next to their feature (`autorole`; `voice`: `voicerooms` and `/voice`; `embed`: `embed` and *Upravit embed*; `ai`: `ai` settings and the bot-wide `provider`); `fun`: `/pero`, `/mince`, `/random`, `/8ball`, `/quote`, `/jumpscare`; `ai`: `/ai`; `music`: `/play`, `/queue`, `/nowplaying`, `/pause`, `/resume`, `/skip`, `/stop`) |
 
 ## Configuration and data
 
@@ -32,7 +32,7 @@ from a server to a low-power device such as a Raspberry Pi or an old phone, mana
 | Secrets (`DISCORD_TOKEN`, API keys) | environment / `.env` | operator |
 | Static settings | `config.toml` (`RPBOT_CONFIG` overrides path) | operator; the bot only reads it |
 | Runtime state (per-guild settings, quotes, AI settings, music queue) | SQLite (`database.path`) | bot, via `db/` |
-| Backups | `database.backup_dir` | `/backup` |
+| Backups | `database.backup_dir` | `/admin bot backup` |
 | Logs | `logging.dir` (`logs/` by default) | bot |
 
 Runtime state is never stored in JSON files: the Python bot rewrote `config.json` at runtime,
@@ -87,11 +87,15 @@ Discord interaction → serenity gateway event → poise finds the command → b
 (`guild_only`, `owners_only`, required user/bot permissions) → `command_check` (channel allowlist) →
 `pre_command` (usage line to the log channel) → command function gets `Context` (with `Data`) → replies.
 
-- **Permissions**: admin commands set `default_member_permissions = "ADMINISTRATOR"` (Discord hides them
-  from other members and enforces it) *and* `required_permissions = "ADMINISTRATOR"` (checked again by
-  poise from the interaction data, no cache needed), so a mistaken override in the server's Integrations
-  settings cannot open them to everyone. Commands affecting the whole bot (`/backup`, `/restart`,
-  `/shutdown`) are `owners_only`, because one instance may serve several servers.
+- **Permissions**: every settings command is a subcommand (or group) of `/admin`, which sets
+  `default_member_permissions = "ADMINISTRATOR"` (Discord hides the whole tree from other members and enforces
+  it; permissions cannot be set per subcommand) *and* `required_permissions = "ADMINISTRATOR"` (poise checks the
+  parent commands too, from the interaction data, no cache needed), so a mistaken override in the server's
+  Integrations settings cannot open them to everyone. Only the *Upravit embed* context menu stays at the top level
+  (Discord does not allow context menus in groups) with the same two settings. Discord allows three levels, so
+  `/admin ai channel-add` is flattened. `/admin bot` affects every server; `restart`, `backup` and `provider` are open
+  to every admin, only `shutdown` is `owners_only` (nobody but the host's owner can start the bot again).
+  `commands::tests` checks the nesting limit and that no admin-only command is left outside `/admin`.
 - **Channel allowlist**: a global `command_check`. Commands with `category = "admin"` or `"room"`
   (`/voice`, typed in a voice room's own chat; also through a parent command) and DMs are exempt; an empty list allows every channel. A refused command gets an
   ephemeral reply listing the allowed channels – unlike the Python bot's silent ignore, which would show
@@ -131,7 +135,7 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
   backoff (1 s, 2 s, …), then the next model is tried; a missing model is skipped at once; a fatal error
   (bad key, bad request) stops. The whole answer is bounded by `timeout_secs`.
 - **Who decides**: providers and models are in `config.toml`, API keys in the environment. The active
-  provider is bot-wide (`bot_settings`), switched only by the bot owner, who pays for the keys; an unknown
+  provider is bot-wide (`bot_settings`), switched with `/admin bot provider` (the owner chooses which providers exist in `config.toml`); an unknown
   stored name falls back to `default_provider`. Server admins turn AI on (`guild_settings.ai_enabled`,
   off by default) and pick channels (`ai_channels`, empty = all; `reply_mode`: 0 mention only, 1 sometimes, 2 every message).
 - **Triggers** (`FullEvent::Message`): a mention of the bot, a reply to the bot, or with
@@ -181,7 +185,7 @@ Every user-facing text is a key in `locales/cs.toml` and `locales/en.toml` (embe
 used as `t!(lang, "voice.locked", user = member)`. `{placeholders}` are filled in one pass, so a value that
 contains `{x}` is never substituted again. A key missing in English falls back to Czech, a key missing
 everywhere is returned as it is and logged. The language is stored per guild (`guild_settings.language`,
-set by `/language`); without a value the guild's `preferred_locale` decides, in DMs the user's locale.
+set by `/admin language`); without a value the guild's `preferred_locale` decides, in DMs the user's locale.
 Commands read it once with `i18n::lang(ctx)`, gateway events with `i18n::guild_lang`, and `guild_log::broadcast`
 builds the start-up notice once per guild language. Tests check that both files have the same keys and
 `{placeholders}` and that every key used in the source exists.
@@ -190,14 +194,14 @@ The command list in Discord is localized separately: the base names and descript
 Czech, `locales/commands.en.toml` adds `en-US`/`en-GB` texts for commands, subcommands and parameters when
 the commands are registered (a test fails when one is missing). Discord picks them by each user's own client
 language, which is why this does not depend on the guild's language. Not translated: modal field labels
-(`/embed` form), the default 8ball answers and quotes (data), the system prompt of the AI (`config.toml`),
+(`/admin embed` form), the default 8ball answers and quotes (data), the system prompt of the AI (`config.toml`),
 and tracing logs (English).
 
 ## Discord log channels
 
 A guild has a general log channel (`guild_settings.log_channel_id`) and may give a kind of event its own
 channel (`log_channels`, kinds in `LogKind`: members, messages, voice, roles, commands, errors). A message of a
-kind goes to that kind's channel, otherwise to the general one, otherwise nowhere; `/log` sets both. Command
+kind goes to that kind's channel, otherwise to the general one, otherwise nowhere; `/admin log` sets both. Command
 usage and command errors are logged by `bot.rs` as `commands` and `errors`; everything else a command or the
 bot does for the guild (admin actions, voice rooms, auto-role failures) uses the general channel.
 
@@ -221,11 +225,11 @@ bot-wide error (gateway, database) would leak into every server's channel.
 
 - **SIGTERM / SIGINT**: a background task waits for the signal and calls `shard_manager.shutdown_all()`;
   `client.start()` then returns, `main` closes the database pool and dropping the log guard flushes the log file.
-  Before that, the bot leaves its voice channels (`music::leave_all`, also for `/restart`, `/shutdown`);
+  Before that, the bot leaves its voice channels (`music::leave_all`, also for `/admin bot restart` and `shutdown`);
   all other state is already in SQLite.
 - **Panic in a command**: `panic = "unwind"` plus poise's panic handling keeps the bot running;
   the panic hook still writes a crash log.
-- **`/shutdown`, `/restart`**: owner-only; reply, log (awaited), then the same `shutdown_all()` path as a
+- **`/admin bot shutdown`, `/admin bot restart`**: reply, log (awaited), then the same `shutdown_all()` path as a
   signal. `bot::run` returns `Shutdown::Stop` or `Shutdown::Restart`, `main` exits with 0 or 75
   (`EX_TEMPFAIL`). The service manager restarts on non-zero codes – instead of the Python bot's
   `os.execv`. See Deployment.
@@ -252,10 +256,10 @@ Files in `deploy/` (also in the release archive), installation steps are in the 
 - Layout: binary `/usr/local/bin/rpbot`, config `/etc/rpbot/config.toml` (`RPBOT_CONFIG`), secrets
   `/etc/rpbot/rpbot.env`, working directory and `data/` in `/var/lib/rpbot`, logs in `/var/log/rpbot`
   (`logging.dir`), system user `rpbot`.
-- Exit codes: 0 = `/shutdown`, stay stopped; 75 = `/restart`; 1 and crashes = restart.
+- Exit codes: 0 = `/admin bot shutdown`, stay stopped; 75 = `/admin bot restart`; 1 and crashes = restart.
 - systemd (`rpbot.service`): `Restart=on-failure` does not restart after exit 0 and does after any other
   code (`RestartForceExitStatus=75` documents the intent).
-- OpenRC (`rpbot.openrc`): `supervise-daemon` has no exit-code filter and would restart after `/shutdown`.
+- OpenRC (`rpbot.openrc`): `supervise-daemon` has no exit-code filter and would restart after `/admin bot shutdown`.
   The service therefore runs `rpbot-supervise`, a small shell loop that exits on code 0, restarts after 5 s
   otherwise and forwards SIGTERM / SIGINT to the bot. It also loads `rpbot.env`.
 - `scripts/update.sh` runs on the host: downloads the release for `uname -m`, verifies the `.sha256`, swaps the
@@ -276,23 +280,25 @@ Files in `deploy/` (also in the release archive), installation steps are in the 
 | Random rows picked by SQL (`ORDER BY RANDOM() LIMIT 1`) | Only one row is loaded, not the whole list | Load all rows and pick in Rust (Python bot read the whole file) |
 | Fun replies never ping (`allowed_mentions` empty) | They repeat text written by members, e.g. `@everyone` in a question or quote | Default mentions (Python bot) |
 | Default 8ball answers from a migration | `/8ball` works on a fresh install; `ON CONFLICT DO NOTHING` keeps imported answers | Fallback list in code (answers in two places) |
-| `/backup` keeps the file on disk | The database holds every server's data, uploading it to one server would leak the others | Send the file as an attachment |
+| `/admin bot backup` keeps the file on disk | The database holds every server's data, uploading it to one server would leak the others | Send the file as an attachment |
 | Admin permission enforced by Discord and by poise | Hidden from members and cannot be opened by a mistaken override | Only `default_member_permissions` (allows delegation via Integrations) |
 | TOML key files and a `t!` macro for translations | No new dependency, plain text files a translator can edit, keys checked by tests | Fluent (heavier, grammar rules not needed for two languages), `rust-i18n` crate, one `enum` of messages (every text needs code changes) |
 | Log channel per guild, explicit `guild_log` calls | Each server's admins see only their server; no logging loops | tracing layer forwarding WARN/ERROR (no guild, would leak between servers) |
-| `/embed` + edit context menu instead of `/pravidla` | General purpose; the message itself stores the content, rules are edited in place | Rules text in the database (server-specific, Python bot) |
-| `/roleall` lists members over HTTP | No member cache, no member events; only the portal intent switch is needed | `GUILD_MEMBERS` gateway intent with a full member cache |
+| `/admin embed` + edit context menu instead of `/pravidla` | General purpose; the message itself stores the content, rules are edited in place | Rules text in the database (server-specific, Python bot) |
+| `/admin roleall` lists members over HTTP | No member cache, no member events; only the portal intent switch is needed | `GUILD_MEMBERS` gateway intent with a full member cache |
 | Temporary rooms stored in SQLite | Empty rooms are deleted even after a restart or crash | In-memory set (Python bot, rooms left behind forever) |
 | Rooms copy the trigger channel's overwrites | Respects private categories, admins control room permissions via the trigger | Fixed overwrites (Python bot, rooms visible to everyone) |
-| `GUILD_MEMBERS` intent always on | The join event needs it; `/roleall` needs the portal switch anyway | Config switch to run without auto-role |
+| `GUILD_MEMBERS` intent always on | The join event needs it; `/admin roleall` needs the portal switch anyway | Config switch to run without auto-role |
 | Restart by exit code 75 | Process starts clean, the service manager stays in control | `exec` self (Python bot), restart loop inside the process |
-| OpenRC wrapper loop for exit codes | `/shutdown` has to stay stopped, `supervise-daemon` restarts after every exit | `supervise-daemon` alone (`/shutdown` would restart), plain `start-stop-daemon` (no restart after crash) |
+| OpenRC wrapper loop for exit codes | `/admin bot shutdown` has to stay stopped, `supervise-daemon` restarts after every exit | `supervise-daemon` alone (`shutdown` would restart), plain `start-stop-daemon` (no restart after crash) |
 | Run marker file for unclean exits | Detects kills and power loss, not only panics | Comparing crash log times with the start time |
 | AI over plain HTTP (`reqwest`) | Three small JSON APIs; reuses serenity's HTTP stack | Provider SDK crates (immature, many dependencies) |
 | `AiProvider` as a trait object | Provider chosen by name from config at runtime, easy to add one | Enum over providers, generics |
-| AI provider bot-wide, owner-only | The owner pays for the API keys; admins only switch AI on/off and pick channels | Provider per server chosen by its admins |
+| AI provider bot-wide, switchable by admins | One provider for the whole bot; admins can only pick from the providers the owner put in `config.toml` | Owner-only switch, provider per server |
 | Message Content intent always on | Message logs need the text of deleted and edited messages, AI needs it too | Only with AI configured (bots without AI would lose message logs) |
-| `/ai` and `/aiconfig` as two commands | Discord sets visibility per top-level command; `/ai` is for everyone, `/aiconfig` for admins | `/ai ask` under an admin-only `/ai` |
+| `/ai` and `/admin ai` as two places | Discord sets visibility per top-level command; `/ai` is for everyone, the settings are under the admin-only `/admin` | `/ai ask` under an admin-only `/ai` |
+| One `/admin` root for all settings | Members see only commands they can use; permissions are set once; new settings (e.g. `/admin log`) have an obvious place | A top-level command per setting (about ten admin-only entries in the list) |
+| `/admin bot shutdown` owner-only, the rest of `/admin bot` for admins | `shutdown` cannot be undone from Discord; `restart`, `backup` and `provider` are bounded by the owner's config | Everything owner-only (an `/owner` tree on the owner's server only), everything admin |
 | songbird 0.6 for voice | Official serenity voice library with DAVE support, no ffmpeg needed | lavalink (separate Java server), ffmpeg pipeline (Python bot) |
 | Music queue in SQLite, own playback loop | One source of truth that survives crashes and restarts | songbird `builtin-queue` mirrored to the database (two states to keep in sync), JSON file (Python bot) |
 | Resume music after a restart | `/restart` or a crash does not end the party; only when people are still in the channel | Keep only the queue (Python bot) |
