@@ -2,94 +2,100 @@
 # The base texts in the code are Czech. Keys: cmd.<command path with _>.description, and
 # cmd.<path>.params.<czech parameter name>.name / .description. A test checks nothing is missing.
 
+[cmd.admin]
+description = "Bot and server settings (admins only)."
+
+[cmd.admin_bot]
+description = "Manages the whole bot (applies to every server)."
+
 [cmd.ping]
 description = "Measures the bot's latency."
 
 [cmd.status]
 description = "Shows the bot's status (version, uptime, memory, latency)."
 
-[cmd.backup]
+[cmd.admin_bot_backup]
 description = "Creates a database backup on the bot's disk."
 
-[cmd.log]
+[cmd.admin_log]
 description = "Sets a log channel, optionally for one kind of event (this channel by default)."
 
-[cmd.log.params."typ"]
+[cmd.admin_log.params."typ"]
 name = "kind"
 description = "Kind of events (without it: the general log channel)"
 
-[cmd.log.params."kanál"]
+[cmd.admin_log.params."kanál"]
 name = "channel"
 description = "Log channel"
 
-[cmd.log.params."vypnout"]
+[cmd.admin_log.params."vypnout"]
 name = "remove"
 description = "Remove the log channel instead of setting it"
 
-[cmd.channel]
+[cmd.admin_channel]
 description = "Channels where bot commands work (empty list = everywhere)."
 
-[cmd.channel_add]
+[cmd.admin_channel_add]
 description = "Allows bot commands in a channel."
 
-[cmd.channel_add.params."kanál"]
+[cmd.admin_channel_add.params."kanál"]
 name = "channel"
 description = "Channel where commands will work"
 
-[cmd.channel_remove]
+[cmd.admin_channel_remove]
 description = "Removes a channel from the allowed list."
 
-[cmd.channel_remove.params."kanál"]
+[cmd.admin_channel_remove.params."kanál"]
 name = "channel"
 description = "Channel where commands will stop working"
 
-[cmd.channel_list]
+[cmd.admin_channel_list]
 description = "Lists the channels where bot commands work."
 
-[cmd.roleall]
+[cmd.admin_roleall]
 description = "Gives a role to every member of the server (except bots)."
 
-[cmd.roleall.params."role"]
+[cmd.admin_roleall.params."role"]
 name = "role"
 description = "Role every member will get"
 
-[cmd.restart]
+[cmd.admin_bot_restart]
 description = "Restarts the bot."
 
-[cmd.shutdown]
+[cmd.admin_bot_shutdown]
 description = "Shuts the bot down."
 
-[cmd.language]
+[cmd.admin_language]
 description = "Sets the bot's language on this server (replies and logs)."
 
-[cmd.language.params."jazyk"]
+[cmd.admin_language.params."jazyk"]
 name = "language"
 description = "Language of replies and logs"
 
-[cmd.autorole]
+[cmd.admin_autorole]
 description = "Role every new member gets automatically."
 
-[cmd.autorole_show]
+[cmd.admin_autorole_show]
 description = "Shows the configured auto-role."
 
-[cmd.autorole_set]
+[cmd.admin_autorole_set]
 description = "Sets the auto-role."
 
-[cmd.autorole_set.params."role"]
+[cmd.admin_autorole_set.params."role"]
 name = "role"
 description = "Role for new members"
 
-[cmd.autorole_off]
+[cmd.admin_autorole_off]
 description = "Turns the auto-role off."
 
-[cmd.embed]
+[cmd.admin_embed]
 description = "Sends an embed message (rules, announcements…)."
 
-[cmd.embed.params."kanál"]
+[cmd.admin_embed.params."kanál"]
 name = "channel"
 description = "Where to send the embed (here by default)"
 
-[cmd.embed.params."obrázek"]
+[cmd.admin_embed.params."obrázek"]
 name = "image"
 description = "Image or GIF in the embed"
 
@@ -152,43 +158,40 @@ description = "Ask the AI (it also sees recent messages in the channel)."
 name = "question"
 description = "Question for the AI"
 
-[cmd.aiconfig]
+[cmd.admin_ai]
 description = "AI settings on this server."
 
-[cmd.aiconfig_status]
+[cmd.admin_ai_status]
 description = "Shows the AI status on the server."
 
-[cmd.aiconfig_on]
+[cmd.admin_ai_on]
 description = "Turns AI on in the server."
 
-[cmd.aiconfig_off]
+[cmd.admin_ai_off]
 description = "Turns AI off in the server."
 
-[cmd.aiconfig_channel]
-description = "Channels where AI answers (empty list = everywhere)."
-
-[cmd.aiconfig_channel_add]
+[cmd.admin_ai_channel-add]
 description = "Allows AI in a channel (or changes when it answers)."
 
-[cmd.aiconfig_channel_add.params."kanál"]
+[cmd.admin_ai_channel-add.params."kanál"]
 name = "channel"
 description = "Channel where AI will answer"
 
-[cmd.aiconfig_channel_add.params."odpovídání"]
+[cmd.admin_ai_channel-add.params."odpovídání"]
 name = "replies"
 description = "When to answer (default: only when mentioned)"
 
-[cmd.aiconfig_channel_remove]
+[cmd.admin_ai_channel-remove]
 description = "Removes a channel from the AI channels."
 
-[cmd.aiconfig_channel_remove.params."kanál"]
+[cmd.admin_ai_channel-remove.params."kanál"]
 name = "channel"
 description = "Channel where AI will stop answering"
 
-[cmd.aiconfig_provider]
-description = "Switches the AI provider for the whole bot (bot owner only)."
+[cmd.admin_bot_provider]
+description = "Switches the AI provider for the whole bot (applies to every server)."
 
-[cmd.aiconfig_provider.params."název"]
+[cmd.admin_bot_provider.params."název"]
 name = "name"
 description = "Provider from config.toml (no name lists them)"
 
@@ -217,24 +220,24 @@ description = "Skips the current track."
 [cmd.stop]
 description = "Stops playback, clears the queue and disconnects the bot."
 
-[cmd.voicerooms]
+[cmd.admin_voicerooms]
 description = "Temporary voice rooms: joining the trigger channel creates a room."
 
-[cmd.voicerooms_show]
+[cmd.admin_voicerooms_show]
 description = "Shows the temporary room settings."
 
-[cmd.voicerooms_set]
+[cmd.admin_voicerooms_set]
 description = "Turns temporary rooms on."
 
-[cmd.voicerooms_set.params."kanál"]
+[cmd.admin_voicerooms_set.params."kanál"]
 name = "channel"
 description = "Trigger voice channel"
 
-[cmd.voicerooms_set.params."název"]
+[cmd.admin_voicerooms_set.params."název"]
 name = "name"
 description = "Room name, {name} = member's name (e.g. \"{name}'s room\")"
 
-[cmd.voicerooms_off]
+[cmd.admin_voicerooms_off]
 description = "Turns temporary rooms off (existing ones are deleted once empty)."
 
 [cmd.voice]

@@ -1,6 +1,6 @@
-//! Bot administration commands: `/backup`, `/log`, `/channel`, `/roleall`, `/restart`, `/shutdown`.
-//!
-//! Every command here has `category = "admin"`, which exempts it from the channel allowlist.
+//! Bot administration: the `/admin` command tree. This module has `/admin` itself and `log`, `channel`,
+//! `roleall`, `language` and `bot` (`restart`, `shutdown`, `backup`); the other groups live in the
+//! modules of their feature (`voice`, `autorole`, `embed`, `ai`).
 
 use anyhow::Context as _;
 use poise::ChoiceParameter as _;
@@ -15,15 +15,10 @@ use crate::i18n::{self, Lang, t};
 use super::reply;
 
 /// Vytvoří zálohu databáze na disku bota.
-// Owners only: the database holds data of every server the bot is in, so the file stays
-// on disk and is never sent to Discord. Hidden from non-admins in the command list.
-#[poise::command(
-    slash_command,
-    category = "admin",
-    owners_only,
-    default_member_permissions = "ADMINISTRATOR"
-)]
-pub async fn backup(ctx: Context<'_>) -> Result<(), Error> {
+// The database holds data of every server the bot is in, so the file stays on disk and is
+// never sent to Discord.
+#[poise::command(slash_command, rename = "backup")]
+async fn backup(ctx: Context<'_>) -> Result<(), Error> {
     // VACUUM INTO can take longer than Discord's 3 s reply deadline on slow storage.
     ctx.defer_ephemeral().await?;
     let data = ctx.data();
@@ -39,14 +34,8 @@ pub async fn backup(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Nastaví kanál pro logy bota, i zvlášť pro druh událostí (bez kanálu tento kanál).
-#[poise::command(
-    slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR"
-)]
-pub async fn log(
+#[poise::command(slash_command)]
+async fn log(
     ctx: Context<'_>,
     #[rename = "typ"]
     #[description = "Druh událostí (bez něj obecný kanál)"]
@@ -121,18 +110,52 @@ pub async fn log(
     Ok(())
 }
 
-/// Kanály, ve kterých fungují příkazy bota (prázdný seznam = všude).
-// Permissions and guild_only are inherited by the subcommands.
+/// Nastavení bota a serveru (jen pro správce).
+// Every admin command is a subcommand of this one. poise checks the permissions of the parent
+// commands too, and Discord takes the visibility of the whole tree from the top-level command,
+// so the permissions are set only here; `admin` also exempts all of them from the channel
+// allowlist. Discord allows three levels: `/admin voicerooms set`.
 #[poise::command(
     slash_command,
     category = "admin",
     guild_only,
     required_permissions = "ADMINISTRATOR",
     default_member_permissions = "ADMINISTRATOR",
+    subcommands(
+        "super::voice::voicerooms",
+        "super::autorole::autorole",
+        "channel",
+        "log",
+        "roleall",
+        "language",
+        "super::embed::embed",
+        "super::ai::aiconfig",
+        "bot_control"
+    ),
+    subcommand_required
+)]
+pub async fn admin(_ctx: Context<'_>) -> Result<(), Error> {
+    Ok(())
+}
+
+/// Správa celého bota (platí pro všechny servery).
+#[poise::command(
+    slash_command,
+    rename = "bot",
+    subcommands("restart", "shutdown", "backup", "super::ai::aiconfig_provider"),
+    subcommand_required
+)]
+async fn bot_control(_ctx: Context<'_>) -> Result<(), Error> {
+    Ok(())
+}
+
+/// Kanály, ve kterých fungují příkazy bota (prázdný seznam = všude).
+#[poise::command(
+    slash_command,
     subcommands("channel_add", "channel_remove", "channel_list"),
     subcommand_required
 )]
-pub async fn channel(_ctx: Context<'_>) -> Result<(), Error> {
+async fn channel(_ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
@@ -239,15 +262,8 @@ const MEMBERS_PAGE: u64 = 1000;
 // Lists members over HTTP page by page instead of the GUILD_MEMBERS gateway intent, so no
 // member cache is kept. The endpoint still needs "Server Members Intent" in the Developer Portal.
 // shortcut: no guard against two runs at once (the second one only skips); add one if it hurts.
-#[poise::command(
-    slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR",
-    required_bot_permissions = "MANAGE_ROLES"
-)]
-pub async fn roleall(
+#[poise::command(slash_command, required_bot_permissions = "MANAGE_ROLES")]
+async fn roleall(
     ctx: Context<'_>,
     #[description = "Role, kterou dostanou všichni členové"] role: serenity::Role,
 ) -> Result<(), Error> {
@@ -328,26 +344,17 @@ fn is_forbidden(err: &serenity::Error) -> bool {
 }
 
 /// Restartuje bota.
-// Owners only: the bot may be in several servers. The process exits with code 75 and the
-// service manager starts it again (instead of the Python bot's `os.execv`).
-#[poise::command(
-    slash_command,
-    category = "admin",
-    owners_only,
-    default_member_permissions = "ADMINISTRATOR"
-)]
-pub async fn restart(ctx: Context<'_>) -> Result<(), Error> {
+// Any admin may restart: the process exits with code 75 and the service manager starts it again
+// (instead of the Python bot's `os.execv`), so it is only a short outage for every server.
+#[poise::command(slash_command)]
+async fn restart(ctx: Context<'_>) -> Result<(), Error> {
     stop(ctx, true).await
 }
 
 /// Vypne bota.
-#[poise::command(
-    slash_command,
-    category = "admin",
-    owners_only,
-    default_member_permissions = "ADMINISTRATOR"
-)]
-pub async fn shutdown(ctx: Context<'_>) -> Result<(), Error> {
+// Owners only: the bot stays off for every server until someone starts it on the host.
+#[poise::command(slash_command, owners_only)]
+async fn shutdown(ctx: Context<'_>) -> Result<(), Error> {
     stop(ctx, false).await
 }
 
@@ -373,14 +380,8 @@ async fn stop(ctx: Context<'_>, restart: bool) -> Result<(), Error> {
 }
 
 /// Nastaví jazyk bota na tomto serveru (odpovědi i logy).
-#[poise::command(
-    slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR"
-)]
-pub async fn language(
+#[poise::command(slash_command)]
+async fn language(
     ctx: Context<'_>,
     #[rename = "jazyk"]
     #[description = "Jazyk odpovědí a logů"]

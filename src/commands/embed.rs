@@ -34,10 +34,6 @@ struct EmbedModal {
 /// Pošle zprávu s embedem (pravidla, oznámení…).
 #[poise::command(
     slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR",
     required_bot_permissions = "SEND_MESSAGES | EMBED_LINKS | ATTACH_FILES"
 )]
 pub async fn embed(

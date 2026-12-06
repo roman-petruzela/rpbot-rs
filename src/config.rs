@@ -55,7 +55,7 @@ impl Default for MusicConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AiConfig {
-    /// Provider used until the bot owner picks another one with `/aiconfig provider`.
+    /// Provider used until the bot owner picks another one with `/admin bot provider`.
     pub default_provider: String,
     pub system_prompt: String,
     /// Only messages younger than this go into the prompt as context.
@@ -157,7 +157,7 @@ pub enum ProviderKind {
 pub struct DatabaseConfig {
     /// SQLite database file; created (with its directory) on first start.
     pub path: PathBuf,
-    /// Directory for `/backup` snapshots.
+    /// Directory for `/admin bot backup` snapshots.
     pub backup_dir: PathBuf,
 }
 

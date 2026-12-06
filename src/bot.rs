@@ -36,15 +36,15 @@ pub type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
 /// Set when the framework setup (command registration) fails, so `run` can report it.
 static SETUP_FAILED: AtomicBool = AtomicBool::new(false);
-/// Set by `/restart` before it disconnects the bot.
+/// Set by `/admin bot restart` before it disconnects the bot.
 static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 /// How the bot stopped without an error.
 #[derive(Debug, PartialEq)]
 pub enum Shutdown {
-    /// Signal or `/shutdown`: stay stopped.
+    /// Signal or `/admin bot shutdown`: stay stopped.
     Stop,
-    /// `/restart`: the service manager should start the bot again.
+    /// `/admin bot restart`: the service manager should start the bot again.
     Restart,
 }
 
@@ -333,7 +333,7 @@ async fn channel_allowed(ctx: Context<'_>) -> Result<bool, Error> {
     let Some(guild_id) = ctx.guild_id() else {
         return Ok(true);
     };
-    // Subcommands inherit the category of their parent (e.g. `/channel add`).
+    // Subcommands inherit the category of their parent (e.g. `/admin channel add`).
     let exempt = std::iter::once(ctx.command())
         .chain(ctx.parent_commands().iter().copied())
         .any(|command| command.category.as_deref().is_some_and(is_exempt_category));

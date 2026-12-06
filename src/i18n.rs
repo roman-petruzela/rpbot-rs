@@ -165,9 +165,9 @@ fn command_texts() -> &'static HashMap<String, String> {
     TEXTS.get_or_init(|| load(include_str!("../locales/commands.en.toml")))
 }
 
-/// Key prefix of a command in `commands.en.toml`: `/aiconfig channel add` is
-/// `cmd.aiconfig_channel_add` (`parents` is `aiconfig_channel_`; poise only knows the full
-/// name after the framework starts).
+/// Key prefix of a command in `commands.en.toml`: `/admin ai channel-add` is
+/// `cmd.admin_ai_channel-add` (`parents` is `admin_ai_`; poise only knows the full name after the
+/// framework starts).
 fn command_key(parents: &str, command: &poise::Command<Data, Error>) -> String {
     format!("cmd.{parents}{}", command.name)
 }
