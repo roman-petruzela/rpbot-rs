@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT language FROM guild_settings WHERE guild_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "language",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "language"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a816d1365e1d4097f583b19655cb8b2164b8e0028ce17bf8531edba6382e1bc2"
+}

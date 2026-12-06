@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO guild_settings (guild_id, language) VALUES (?, ?)\n         ON CONFLICT (guild_id) DO UPDATE SET language = excluded.language",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "92a2e039a5ddde5f86f87b2faf87ffa229ccdd1323743ea59197fe1cd433cb73"
+}

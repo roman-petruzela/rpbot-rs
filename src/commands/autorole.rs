@@ -6,6 +6,7 @@ use poise::serenity_prelude::{self as serenity, Mentionable};
 use crate::bot::{Context, Error};
 use crate::db::settings::{self, GuildSettings};
 use crate::guild_log;
+use crate::i18n::{self, t};
 
 /// Role, kterou automaticky dostane každý nový člen.
 // Permissions and guild_only are inherited by the subcommands.
@@ -26,15 +27,17 @@ pub async fn autorole(_ctx: Context<'_>) -> Result<(), Error> {
 #[poise::command(slash_command, rename = "show")]
 async fn autorole_show(ctx: Context<'_>) -> Result<(), Error> {
     let guild_id = super::guild_key(ctx)?;
+    let lang = i18n::lang(ctx).await;
     let content = match settings::get(&ctx.data().pool, guild_id)
         .await?
         .auto_role_id
     {
-        Some(role) => format!(
-            "Auto-role: {}.",
-            serenity::RoleId::new(role as u64).mention()
+        Some(role) => t!(
+            lang,
+            "autorole.show",
+            role = serenity::RoleId::new(role as u64).mention()
         ),
-        None => "Auto-role není nastavená.".to_owned(),
+        None => t!(lang, "autorole.none"),
     };
     super::reply(ctx, &content).await
 }
@@ -52,8 +55,9 @@ async fn autorole_set(
     let guild = ctx
         .guild_id()
         .context("guild-only command without a guild")?;
-    if let Some(problem) = super::role_problem(ctx, guild, &role).await? {
-        return super::reply(ctx, problem).await;
+    let lang = i18n::lang(ctx).await;
+    if let Some(problem) = super::role_problem(ctx, guild, &role, lang).await? {
+        return super::reply(ctx, &problem).await;
     }
     let settings = GuildSettings {
         auto_role_id: Some(role.id.get() as i64),
@@ -63,13 +67,14 @@ async fn autorole_set(
     tracing::info!(guild_id = %guild, role = %role.id, "auto-role set");
     guild_log::send(
         ctx,
-        format!(
-            "{} nastavil auto-roli na {}.",
-            ctx.author().mention(),
-            role.mention()
+        t!(
+            lang,
+            "autorole.log_set",
+            user = ctx.author().mention(),
+            role = role.mention()
         ),
     );
-    super::reply(ctx, &format!("Auto-role nastavena na {}.", role.mention())).await
+    super::reply(ctx, &t!(lang, "autorole.set", role = role.mention())).await
 }
 
 /// Vypne auto-roli.
@@ -77,6 +82,10 @@ async fn autorole_set(
 async fn autorole_off(ctx: Context<'_>) -> Result<(), Error> {
     settings::clear_auto_role(&ctx.data().pool, super::guild_key(ctx)?).await?;
     tracing::info!(guild_id = ?ctx.guild_id(), "auto-role unset");
-    guild_log::send(ctx, format!("{} vypnul auto-roli.", ctx.author().mention()));
-    super::reply(ctx, "Auto-role vypnuta.").await
+    let lang = i18n::lang(ctx).await;
+    guild_log::send(
+        ctx,
+        t!(lang, "autorole.log_off", user = ctx.author().mention()),
+    );
+    super::reply(ctx, &t!(lang, "autorole.off")).await
 }

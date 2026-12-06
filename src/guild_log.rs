@@ -11,6 +11,7 @@ use sqlx::SqlitePool;
 
 use crate::bot::{Context, UNKNOWN_CHANNEL, discord_error_code};
 use crate::db::settings;
+use crate::i18n::{self, Lang};
 
 /// Discord's message length limit in characters.
 pub const MAX_MESSAGE_CHARS: usize = 2000;
@@ -57,8 +58,13 @@ async fn post(http: &Http, pool: &SqlitePool, guild_id: GuildId, text: &str) {
     }
 }
 
-/// Sends `text` to the log channel of every guild that has one, in the background.
-pub fn broadcast(http: Arc<Http>, pool: SqlitePool, text: String) {
+/// Sends the text built by `text` to the log channel of every guild that has one, in the
+/// background; each guild gets it in its own language.
+pub fn broadcast(
+    http: Arc<Http>,
+    pool: SqlitePool,
+    text: impl Fn(Lang) -> String + Send + 'static,
+) {
     tokio::spawn(async move {
         let channels = match settings::log_channels(&pool).await {
             Ok(channels) => channels,
@@ -68,7 +74,9 @@ pub fn broadcast(http: Arc<Http>, pool: SqlitePool, text: String) {
             }
         };
         for (guild_id, channel) in channels {
-            deliver(&http, &pool, GuildId::new(guild_id as u64), channel, &text).await;
+            let guild_id = GuildId::new(guild_id as u64);
+            let lang = i18n::stored_lang(&pool, guild_id).await.unwrap_or_default();
+            deliver(&http, &pool, guild_id, channel, &text(lang)).await;
         }
     });
 }

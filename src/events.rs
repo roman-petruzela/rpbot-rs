@@ -4,6 +4,7 @@ use poise::serenity_prelude::{self as serenity, FullEvent, Mentionable};
 
 use crate::bot::{Data, Error, UNKNOWN_ROLE, discord_error_code};
 use crate::db::settings;
+use crate::i18n::{self, t};
 use crate::{guild_log, voice_rooms};
 
 /// Called by poise for every gateway event. Errors are only written to the log file.
@@ -59,14 +60,17 @@ async fn auto_role(
         return Ok(());
     };
     tracing::warn!(%guild_id, user = %member.user.id, role = %role_id, "cannot add auto-role: {err}");
+    let lang = i18n::guild_lang(pool, &framework.serenity_context.cache, guild_id).await;
     let text = if discord_error_code(&err) == Some(UNKNOWN_ROLE) {
         settings::clear_auto_role(pool, guild_id.get() as i64).await?;
-        "Auto-role už neexistuje, nastavení bylo zrušeno.".to_owned()
+        t!(lang, "autorole.gone")
     } else {
-        format!(
-            "Nepodařilo se přidělit auto-roli {} členovi {}: {err}",
-            role_id.mention(),
-            member.mention()
+        t!(
+            lang,
+            "autorole.failed",
+            role = role_id.mention(),
+            member = member.mention(),
+            error = err
         )
     };
     guild_log::send_to(http.clone(), pool.clone(), guild_id, text);

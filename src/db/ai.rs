@@ -7,10 +7,16 @@ use sqlx::SqliteExecutor;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, poise::ChoiceParameter)]
 pub enum ReplyMode {
     #[name = "Jen na zmínku"]
+    #[name_localized("en-US", "Only when mentioned")]
+    #[name_localized("en-GB", "Only when mentioned")]
     Mention = 0,
     #[name = "Občas i bez zmínky"]
+    #[name_localized("en-US", "Sometimes without a mention")]
+    #[name_localized("en-GB", "Sometimes without a mention")]
     Sometimes = 1,
     #[name = "Na každou zprávu"]
+    #[name_localized("en-US", "Every message")]
+    #[name_localized("en-GB", "Every message")]
     Always = 2,
 }
 

@@ -1,5 +1,7 @@
 //! Prompt text from the channel history, and splitting answers into Discord messages.
 
+use crate::i18n::{Lang, t};
+
 /// One earlier message of the channel.
 #[derive(Debug)]
 pub struct Line {
@@ -9,18 +11,22 @@ pub struct Line {
 
 /// The history (oldest first) and the new message as one text prompt. Plain text instead of
 /// chat roles works the same with every provider (Anthropic would need alternating roles).
-pub fn build(history: &[Line], author: &str, input: &str) -> String {
+/// The wording follows the guild's language, so the model tends to answer in it.
+pub fn build(lang: Lang, history: &[Line], author: &str, input: &str) -> String {
     if history.is_empty() {
-        return format!("Uživatel {author} říká: {input}");
+        return t!(lang, "ai.prompt_single", author = author, input = input);
     }
     let chat = history
         .iter()
         .map(|line| format!("{}: {}", line.author, line.text))
         .collect::<Vec<_>>()
         .join("\n");
-    format!(
-        "[Historie chatu pro kontext]\n{chat}\n\n[Nová zpráva]\n{author}: {input}\n\n\
-         Odpověz přirozeně přímo na tuto Novou zprávu."
+    t!(
+        lang,
+        "ai.prompt_history",
+        chat = chat,
+        author = author,
+        input = input
     )
 }
 
@@ -52,7 +58,11 @@ mod tests {
 
     #[test]
     fn prompt_with_and_without_history() {
-        assert_eq!(build(&[], "Pepa", "ahoj"), "Uživatel Pepa říká: ahoj");
+        assert_eq!(
+            build(Lang::Cs, &[], "Pepa", "ahoj"),
+            "Uživatel Pepa říká: ahoj"
+        );
+        assert_eq!(build(Lang::En, &[], "Pepa", "hi"), "User Pepa says: hi");
         let history = [
             Line {
                 author: "Jana".into(),
@@ -63,7 +73,7 @@ mod tests {
                 text: "nazdar".into(),
             },
         ];
-        let prompt = build(&history, "Pepa", "ahoj");
+        let prompt = build(Lang::Cs, &history, "Pepa", "ahoj");
         assert!(prompt.starts_with("[Historie chatu pro kontext]\nJana: čau\nbot: nazdar\n\n"));
         assert!(prompt.contains("[Nová zpráva]\nPepa: ahoj\n"));
     }

@@ -5,6 +5,7 @@ use poise::serenity_prelude::{self as serenity, Mentionable};
 
 use crate::bot::{Context, Error};
 use crate::db;
+use crate::i18n::{self, Lang, t};
 
 /// Přehraje zvuk členovi ve voice kanálu.
 #[poise::command(slash_command, guild_only)]
@@ -14,36 +15,41 @@ pub async fn jumpscare(
     #[description = "Komu ho přehrát"]
     member: serenity::Member,
 ) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     let music = &ctx.data().music;
     let Some(sound) = music.config().jumpscare_sound.clone() else {
-        return super::reply(ctx, "Zvuk není na tomto botovi nastavený.").await;
+        return super::reply(ctx, &t!(lang, "jumpscare.not_configured")).await;
     };
     let channel = ctx
         .guild()
         .and_then(|guild| guild.voice_states.get(&member.user.id)?.channel_id);
     let Some(channel) = channel else {
-        let text = format!("**{}** není ve voice kanálu.", member.display_name());
+        let text = t!(
+            lang,
+            "jumpscare.not_in_voice",
+            member = member.display_name()
+        );
         return super::reply(ctx, &text).await;
     };
     if music.songbird().get(member.guild_id).is_some() {
-        return super::reply(ctx, "Už jsem ve voice kanálu, zkus to později.").await;
+        return super::reply(ctx, &t!(lang, "jumpscare.busy")).await;
     }
-    if let Some(problem) = super::music::voice_permission_problem(ctx, channel) {
-        return super::reply(ctx, problem).await;
+    if let Some(problem) = super::music::voice_permission_problem(ctx, lang, channel) {
+        return super::reply(ctx, &problem).await;
     }
     if !tokio::fs::try_exists(&sound).await.unwrap_or(false) {
         tracing::warn!(path = %sound.display(), "jumpscare sound not found");
-        return super::reply(ctx, "Zvukový soubor chybí, dej vědět vlastníkovi bota.").await;
+        return super::reply(ctx, &t!(lang, "jumpscare.file_missing")).await;
     }
     // Joining and playing take longer than Discord's 3 s reply deadline.
     ctx.defer_ephemeral().await?;
     if let Err(err) = music.jumpscare(member.guild_id, channel, sound).await {
         tracing::warn!(guild = %member.guild_id, %channel, "jumpscare failed: {err:#}");
-        return super::reply(ctx, "Do toho voice kanálu se nepodařilo připojit.").await;
+        return super::reply(ctx, &t!(lang, "jumpscare.cannot_join")).await;
     }
     super::reply(
         ctx,
-        &format!("Gragas navštívil **{}**.", member.display_name()),
+        &t!(lang, "jumpscare.done", member = member.display_name()),
     )
     .await
 }
@@ -52,17 +58,19 @@ pub async fn jumpscare(
 #[poise::command(slash_command)]
 pub async fn pero(ctx: Context<'_>) -> Result<(), Error> {
     let size: u8 = rand::random_range(1..=30);
-    ctx.say(format!("Tvoje velikost je {size} cm")).await?;
+    ctx.say(t!(i18n::lang(ctx).await, "pero.result", size = size))
+        .await?;
     Ok(())
 }
 
 /// Hodí mincí.
 #[poise::command(slash_command)]
 pub async fn mince(ctx: Context<'_>) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     let side = if rand::random_bool(0.5) {
-        "Orel"
+        t!(lang, "coin.heads")
     } else {
-        "Panna"
+        t!(lang, "coin.tails")
     };
     ctx.say(format!("**{side}**")).await?;
     Ok(())
@@ -79,7 +87,8 @@ pub async fn random(
 ) -> Result<(), Error> {
     let (low, high) = bounds(od, until);
     let number = rand::random_range(low..=high);
-    ctx.say(format!("Padlo číslo: **{number}**")).await?;
+    ctx.say(t!(i18n::lang(ctx).await, "random.result", number = number))
+        .await?;
     Ok(())
 }
 
@@ -91,10 +100,15 @@ pub async fn eight_ball(
     #[max_length = 500]
     otázka: String,
 ) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     let answer = db::eight_ball::random(&ctx.data().pool)
         .await?
-        .unwrap_or_else(|| "Nemám žádné odpovědi.".to_owned());
-    say_quietly(ctx, format!("Otázka: {otázka}\n8ball: **{answer}**")).await
+        .unwrap_or_else(|| t!(lang, "eightball.no_answers"));
+    say_quietly(
+        ctx,
+        t!(lang, "eightball.result", question = otázka, answer = answer),
+    )
+    .await
 }
 
 /// Hlášky serveru.
@@ -119,9 +133,10 @@ async fn quote_add(
     #[max_length = 100]
     autor: Option<String>,
 ) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     let text = hláška.trim().trim_matches('"').trim();
     if text.is_empty() {
-        return super::reply(ctx, "Nejdřív napiš samotnou hlášku.").await;
+        return super::reply(ctx, &t!(lang, "quote.empty")).await;
     }
     let author = match autor.as_deref().map(str::trim) {
         Some(author) if !author.is_empty() => author.to_owned(),
@@ -136,27 +151,28 @@ async fn quote_add(
     )
     .await?;
     if !added {
-        return super::reply(ctx, "Tahle hláška už je uložená.").await;
+        return super::reply(ctx, &t!(lang, "quote.exists")).await;
     }
-    ctx.say("Hláška uložena.").await?;
+    ctx.say(t!(lang, "quote.saved")).await?;
     Ok(())
 }
 
 /// Náhodná hláška.
 #[poise::command(slash_command, rename = "random")]
 async fn quote_random(ctx: Context<'_>) -> Result<(), Error> {
+    let lang = i18n::lang(ctx).await;
     match db::quotes::random(&ctx.data().pool, super::guild_key(ctx)?).await? {
-        Some((text, author)) => say_quietly(ctx, format_quote(&text, &author)).await,
-        None => super::reply(ctx, "Zatím není uložená žádná hláška.").await,
+        Some((text, author)) => say_quietly(ctx, format_quote(lang, &text, &author)).await,
+        None => super::reply(ctx, &t!(lang, "quote.none")).await,
     }
 }
 
 /// `Legendy praví: "text" – author`; imported quotes may have no author.
-fn format_quote(text: &str, author: &str) -> String {
+fn format_quote(lang: Lang, text: &str, author: &str) -> String {
     if author.is_empty() {
-        format!("Legendy praví: \"{text}\"")
+        t!(lang, "quote.format", text = text)
     } else {
-        format!("Legendy praví: \"{text}\" – {author}")
+        t!(lang, "quote.format_author", text = text, author = author)
     }
 }
 
@@ -183,7 +199,7 @@ fn bounds(first: Option<i64>, second: Option<i64>) -> (i64, i64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{bounds, format_quote};
+    use super::{Lang, bounds, format_quote};
 
     #[test]
     fn random_bounds() {
@@ -196,7 +212,8 @@ mod tests {
 
     #[test]
     fn quote_format() {
-        assert_eq!(format_quote("q", "a"), "Legendy praví: \"q\" – a");
-        assert_eq!(format_quote("q", ""), "Legendy praví: \"q\"");
+        assert_eq!(format_quote(Lang::Cs, "q", "a"), "Legendy praví: \"q\" – a");
+        assert_eq!(format_quote(Lang::Cs, "q", ""), "Legendy praví: \"q\"");
+        assert_eq!(format_quote(Lang::En, "q", "a"), "Legends say: \"q\" – a");
     }
 }

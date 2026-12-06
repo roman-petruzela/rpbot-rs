@@ -10,6 +10,7 @@ use poise::serenity_prelude::{self as serenity, Mentionable};
 
 use crate::bot::{ApplicationContext, Error};
 use crate::guild_log;
+use crate::i18n::{self, Lang, t};
 
 /// Interaction tokens expire after 15 minutes, a later submit could not be answered anyway.
 const MODAL_TIMEOUT: Duration = Duration::from_secs(15 * 60);
@@ -55,8 +56,9 @@ pub async fn embed(
             .as_deref()
             .is_some_and(|kind| kind.starts_with("image/"))
     };
+    let lang = i18n::lang(ctx.into()).await;
     if image.as_ref().is_some_and(|image| !is_image(image)) {
-        return reply(ctx, "Příloha musí být obrázek nebo GIF.".to_owned()).await;
+        return reply(ctx, t!(lang, "embed.not_image")).await;
     }
     // A modal has to be the first response to the command.
     let Some(input) =
@@ -64,7 +66,7 @@ pub async fn embed(
     else {
         return Ok(());
     };
-    let (mut embed, warning) = build_embed(input);
+    let (mut embed, warning) = build_embed(lang, input);
     let mut message = serenity::CreateMessage::new();
     if let Some(image) = image {
         // Attachment URLs from a command expire, so the image is uploaded again with the message.
@@ -80,11 +82,21 @@ pub async fn embed(
 
     guild_log::send(
         ctx.into(),
-        format!("{} poslal embed: {}", ctx.author().mention(), sent.link()),
+        t!(
+            lang,
+            "embed.log_sent",
+            user = ctx.author().mention(),
+            link = sent.link()
+        ),
     );
     reply(
         ctx,
-        format!("Embed odeslán do {}.{warning}", channel_id.mention()),
+        t!(
+            lang,
+            "embed.sent",
+            channel = channel_id.mention(),
+            warning = warning
+        ),
     )
     .await
 }
@@ -101,11 +113,12 @@ pub async fn edit_embed(
     ctx: ApplicationContext<'_>,
     mut message: serenity::Message,
 ) -> Result<(), Error> {
+    let lang = i18n::lang(ctx.into()).await;
     if message.author.id != ctx.serenity_context().cache.current_user().id {
-        return reply(ctx, "Upravit jde jen embed, který poslal bot.".to_owned()).await;
+        return reply(ctx, t!(lang, "embed.not_ours")).await;
     }
     let Some(old) = message.embeds.first() else {
-        return reply(ctx, "Tato zpráva nemá embed.".to_owned()).await;
+        return reply(ctx, t!(lang, "embed.no_embed")).await;
     };
     let defaults = EmbedModal {
         title: old.title.clone(),
@@ -123,7 +136,7 @@ pub async fn edit_embed(
     let Some(input) = poise::execute_modal(ctx, Some(defaults), Some(MODAL_TIMEOUT)).await? else {
         return Ok(());
     };
-    let (mut embed, warning) = build_embed(input);
+    let (mut embed, warning) = build_embed(lang, input);
     if let Some(image) = image {
         embed = embed.image(image);
     }
@@ -133,17 +146,18 @@ pub async fn edit_embed(
 
     guild_log::send(
         ctx.into(),
-        format!(
-            "{} upravil embed: {}",
-            ctx.author().mention(),
-            message.link()
+        t!(
+            lang,
+            "embed.log_edited",
+            user = ctx.author().mention(),
+            link = message.link()
         ),
     );
-    reply(ctx, format!("Embed upraven.{warning}")).await
+    reply(ctx, t!(lang, "embed.edited", warning = warning)).await
 }
 
 /// Embed from the modal input, plus a note for the reply when the colour was invalid.
-fn build_embed(input: EmbedModal) -> (serenity::CreateEmbed, String) {
+fn build_embed(lang: Lang, input: EmbedModal) -> (serenity::CreateEmbed, String) {
     let mut embed = serenity::CreateEmbed::new().description(input.text);
     if let Some(title) = input.title {
         embed = embed.title(title);
@@ -153,7 +167,7 @@ fn build_embed(input: EmbedModal) -> (serenity::CreateEmbed, String) {
         match parse_color(&color) {
             Some(color) => embed = embed.colour(color),
             // Rejecting the whole embed would throw away the typed text.
-            None => warning = format!(" Barva `{color}` není ve tvaru #RRGGBB, použita výchozí."),
+            None => warning = t!(lang, "embed.bad_color", color = color),
         }
     }
     (embed, warning)
