@@ -18,6 +18,7 @@ from a server to a low-power device such as a Raspberry Pi or an old phone, mana
 | `ai/` | AI chat: `AiProvider` trait with `gemini`, `anthropic`, `openai` (HTTP via reqwest), `Ai` (model fallback, retries, timeout, per-channel rate limit), `prompt` (prompt text, splitting answers), `chat` (answering messages, channel access, history) |
 | `music/` | Music playback with songbird: `Music` (queue playback, track end handling, disconnect timers, resume after restart, `/jumpscare` sound), `leave_all` on shutdown |
 | `voice_rooms.rs` | Temporary voice rooms: creating, deleting empty ones, clean-up when a guild becomes available |
+| `i18n.rs` | Translations: `Lang` (cs, en), `t!` macro, per-guild language lookup, English command descriptions for Discord; texts live in `locales/*.toml` |
 | `guild_log.rs` | Per-guild Discord log channel: sends messages in the background, forgets deleted channels |
 | `db/` | SQLite pool, migrations, backup and repositories (`settings`, `channels`, `voice_rooms`, `quotes`, `eight_ball`, `ai`, `music`) – the only place with SQL |
 | `import.rs` | `import-legacy` subcommand: one-time import of the Python bot's files |
@@ -173,6 +174,24 @@ admins can fix (missing permissions, deleted role) are sent to the log channel b
 - **`/jumpscare`**: joins the member's channel, plays `music.jumpscare_sound` and leaves; refused
   while the bot is in a voice channel of the guild. The sound is not in the repository (third-party asset).
 
+## Languages
+
+Every user-facing text is a key in `locales/cs.toml` and `locales/en.toml` (embedded with `include_str!`),
+used as `t!(lang, "voice.locked", user = member)`. `{placeholders}` are filled in one pass, so a value that
+contains `{x}` is never substituted again. A key missing in English falls back to Czech, a key missing
+everywhere is returned as it is and logged. The language is stored per guild (`guild_settings.language`,
+set by `/language`); without a value the guild's `preferred_locale` decides, in DMs the user's locale.
+Commands read it once with `i18n::lang(ctx)`, gateway events with `i18n::guild_lang`, and `guild_log::broadcast`
+builds the start-up notice once per guild language. Tests check that both files have the same keys and
+`{placeholders}` and that every key used in the source exists.
+
+The command list in Discord is localized separately: the base names and descriptions in the code are
+Czech, `locales/commands.en.toml` adds `en-US`/`en-GB` texts for commands, subcommands and parameters when
+the commands are registered (a test fails when one is missing). Discord picks them by each user's own client
+language, which is why this does not depend on the guild's language. Not translated: modal field labels
+(`/embed` form), the default 8ball answers and quotes (data), the system prompt of the AI (`config.toml`),
+and tracing logs (English).
+
 ## Discord log channel
 
 `guild_log::send` reads the guild's `log_channel_id` and posts in a spawned task, so commands never wait
@@ -245,6 +264,7 @@ Files in `deploy/` (also in the release archive), installation steps are in the 
 | Default 8ball answers from a migration | `/8ball` works on a fresh install; `ON CONFLICT DO NOTHING` keeps imported answers | Fallback list in code (answers in two places) |
 | `/backup` keeps the file on disk | The database holds every server's data, uploading it to one server would leak the others | Send the file as an attachment |
 | Admin permission enforced by Discord and by poise | Hidden from members and cannot be opened by a mistaken override | Only `default_member_permissions` (allows delegation via Integrations) |
+| TOML key files and a `t!` macro for translations | No new dependency, plain text files a translator can edit, keys checked by tests | Fluent (heavier, grammar rules not needed for two languages), `rust-i18n` crate, one `enum` of messages (every text needs code changes) |
 | Log channel per guild, explicit `guild_log` calls | Each server's admins see only their server; no logging loops | tracing layer forwarding WARN/ERROR (no guild, would leak between servers) |
 | `/embed` + edit context menu instead of `/pravidla` | General purpose; the message itself stores the content, rules are edited in place | Rules text in the database (server-specific, Python bot) |
 | `/roleall` lists members over HTTP | No member cache, no member events; only the portal intent switch is needed | `GUILD_MEMBERS` gateway intent with a full member cache |
