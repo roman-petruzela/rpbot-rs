@@ -5,11 +5,7 @@ It is built to run 24/7 on any Linux machine, including low-power ones (a single
 phone), as a single binary with low memory and CPU usage.
 All server-specific settings are stored per server, so one instance can serve several servers.
 
-> Work in progress. Feature parity with the Python bot is the goal of version 1.0.0 – see [PLAN.md](PLAN.md).
-
 ## Features
-
-Currently implemented:
 
 - Slash commands `/ping` and `/status` (version, uptime, memory, latency, server count)
 - Server administration: per-server log channel, channel allowlist for commands, embed messages
