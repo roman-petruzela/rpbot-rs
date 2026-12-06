@@ -1,6 +1,6 @@
 #!/bin/sh
 # Restart loop for OpenRC, whose supervise-daemon restarts even after a clean exit.
-# Exit code 0 (/shutdown) stops for good; 75 (/restart), 1 and crashes start the bot again.
+# Exit code 0 (/admin bot shutdown) stops for good; 75 (/admin bot restart), 1 and crashes start the bot again.
 set -u
 
 BIN=/usr/local/bin/rpbot

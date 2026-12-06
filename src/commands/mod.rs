@@ -21,15 +21,7 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
     vec![
         core::ping(),
         core::status(),
-        admin::backup(),
-        admin::log(),
-        admin::channel(),
-        admin::roleall(),
-        admin::restart(),
-        admin::shutdown(),
-        admin::language(),
-        autorole::autorole(),
-        embed::embed(),
+        admin::admin(),
         embed::edit_embed(),
         fun::pero(),
         fun::mince(),
@@ -38,7 +30,6 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         fun::quote(),
         fun::jumpscare(),
         ai::ai(),
-        ai::aiconfig(),
         music::play(),
         music::queue(),
         music::nowplaying(),
@@ -46,7 +37,6 @@ pub fn all() -> Vec<poise::Command<Data, Error>> {
         music::resume(),
         music::skip(),
         music::stop(),
-        voice::voicerooms(),
         voice::voice(),
     ]
 }
@@ -89,4 +79,70 @@ fn guild_key(ctx: Context<'_>) -> Result<i64, Error> {
         .guild_id()
         .context("guild-only command without a guild")?;
     Ok(guild_id.get() as i64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use poise::serenity_prelude::Permissions;
+
+    type Command = poise::Command<Data, Error>;
+
+    fn find<'a>(commands: &'a [Command], path: &[&str]) -> &'a Command {
+        let (name, rest) = path.split_first().expect("empty path");
+        let command = commands
+            .iter()
+            .find(|command| command.name == *name)
+            .unwrap_or_else(|| panic!("no command `{name}`"));
+        if rest.is_empty() {
+            command
+        } else {
+            find(&command.subcommands, rest)
+        }
+    }
+
+    /// Discord allows command, group and subcommand: three names.
+    fn depth(command: &Command) -> usize {
+        1 + command.subcommands.iter().map(depth).max().unwrap_or(0)
+    }
+
+    #[test]
+    fn discord_nesting_limit() {
+        for command in all() {
+            assert!(
+                depth(&command) <= 3,
+                "`/{}` is nested too deep",
+                command.name
+            );
+        }
+    }
+
+    /// Admin settings are only reachable through `/admin`, whose permissions cover them all.
+    #[test]
+    fn admin_tree_is_protected_once() {
+        let commands = all();
+        let admin = find(&commands, &["admin"]);
+        assert!(admin.guild_only);
+        assert_eq!(admin.required_permissions, Permissions::ADMINISTRATOR);
+        assert_eq!(admin.default_member_permissions, Permissions::ADMINISTRATOR);
+        for name in ["admin", "edit_embed"] {
+            assert_eq!(
+                find(&commands, &[name]).default_member_permissions,
+                Permissions::ADMINISTRATOR,
+                "`{name}`"
+            );
+        }
+        for command in &commands {
+            if !["admin", "edit_embed"].contains(&command.name.as_ref()) {
+                assert!(
+                    command.default_member_permissions.is_empty(),
+                    "`/{}` looks admin-only but is outside `/admin`",
+                    command.name
+                );
+            }
+        }
+        // Only shutting the whole bot down stays with the bot owner.
+        assert!(find(&commands, &["admin", "bot", "shutdown"]).owners_only);
+        assert!(!find(&commands, &["admin", "bot", "restart"]).owners_only);
+    }
 }

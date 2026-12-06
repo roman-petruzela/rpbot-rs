@@ -1,4 +1,4 @@
-//! Temporary voice rooms: `/voicerooms` (admin settings) and `/voice` (room owners).
+//! Temporary voice rooms: `/admin voicerooms` (settings) and `/voice` (room owners).
 //! Creating and deleting the rooms is handled in `voice_rooms`.
 
 use anyhow::Context as _;
@@ -12,13 +12,8 @@ use crate::guild_log;
 use crate::i18n::{self, t};
 
 /// Dočasné voice místnosti: vstup do spouštěcího kanálu vytvoří místnost.
-// Permissions and guild_only are inherited by the subcommands.
 #[poise::command(
     slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR",
     subcommands("voicerooms_show", "voicerooms_set", "voicerooms_off"),
     subcommand_required
 )]

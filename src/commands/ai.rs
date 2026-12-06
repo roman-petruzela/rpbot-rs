@@ -1,5 +1,5 @@
 //! `/ai`: ask the AI (the recent messages of the channel are sent along as context).
-//! `/aiconfig`: turn AI on or off in a server, choose its channels and the bot's provider.
+//! `/admin ai`: turn AI on or off in a server and choose its channels; `/admin bot provider`: the bot's provider.
 
 use poise::CreateReply;
 use poise::serenity_prelude::{self as serenity, Mentionable};
@@ -76,19 +76,17 @@ pub async fn ai(
 }
 
 /// Nastavení AI na tomto serveru.
-// Permissions and guild_only are inherited by the subcommands.
+// `channel add` and `channel remove` are flattened (`channel-add`): `/admin ai channel add` would
+// be four levels deep and Discord allows three. The bot-wide provider is `/admin bot provider`.
 #[poise::command(
     slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR",
+    rename = "ai",
     subcommands(
         "aiconfig_status",
         "aiconfig_on",
         "aiconfig_off",
-        "aiconfig_channel",
-        "aiconfig_provider"
+        "aiconfig_channel_add",
+        "aiconfig_channel_remove"
     ),
     subcommand_required
 )]
@@ -169,20 +167,8 @@ async fn aiconfig_off(ctx: Context<'_>) -> Result<(), Error> {
     reply(ctx, &t!(lang, "ai.off_done")).await
 }
 
-/// Kanály, kde AI odpovídá (prázdný seznam = všude).
-#[poise::command(
-    slash_command,
-    rename = "channel",
-    category = "admin",
-    subcommands("aiconfig_channel_add", "aiconfig_channel_remove"),
-    subcommand_required
-)]
-async fn aiconfig_channel(_ctx: Context<'_>) -> Result<(), Error> {
-    Ok(())
-}
-
 /// Povolí AI v kanálu (nebo změní, kdy odpovídá).
-#[poise::command(slash_command, rename = "add", category = "admin")]
+#[poise::command(slash_command, rename = "channel-add")]
 async fn aiconfig_channel_add(
     ctx: Context<'_>,
     #[rename = "kanál"]
@@ -230,7 +216,7 @@ async fn aiconfig_channel_add(
 }
 
 /// Odebere kanál ze seznamu AI kanálů.
-#[poise::command(slash_command, rename = "remove", category = "admin")]
+#[poise::command(slash_command, rename = "channel-remove")]
 async fn aiconfig_channel_remove(
     ctx: Context<'_>,
     #[rename = "kanál"]
@@ -265,10 +251,10 @@ async fn aiconfig_channel_remove(
     reply(ctx, &content).await
 }
 
-/// Přepne AI providera pro celého bota (jen vlastník bota).
-// Owners only: the API keys belong to the bot owner, and the choice applies to every server.
-#[poise::command(slash_command, rename = "provider", category = "admin", owners_only)]
-async fn aiconfig_provider(
+/// Přepne AI providera pro celého bota (platí pro všechny servery).
+// Any admin may switch: the owner decides which providers and models exist in `config.toml`.
+#[poise::command(slash_command, rename = "provider")]
+pub(super) async fn aiconfig_provider(
     ctx: Context<'_>,
     #[rename = "název"]
     #[description = "Provider z config.toml (bez názvu vypíše seznam)"]

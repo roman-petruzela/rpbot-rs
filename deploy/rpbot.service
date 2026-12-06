@@ -14,7 +14,7 @@ Environment=RPBOT_CONFIG=/etc/rpbot/config.toml HOME=/var/lib/rpbot
 # DISCORD_TOKEN and AI API keys
 EnvironmentFile=/etc/rpbot/rpbot.env
 ExecStart=/usr/local/bin/rpbot
-# Exit code 0 (/shutdown) stays stopped; 75 (/restart), 1 and crashes restart the bot.
+# Exit code 0 (/admin bot shutdown) stays stopped; 75 (/admin bot restart), 1 and crashes restart the bot.
 Restart=on-failure
 RestartForceExitStatus=75
 RestartSec=5

@@ -110,7 +110,7 @@ pub async fn remove_channel(
     Ok(result.rows_affected() == 1)
 }
 
-/// Provider chosen with `/aiconfig provider`, if any.
+/// Provider chosen with `/admin bot provider`, if any.
 pub async fn provider(executor: impl SqliteExecutor<'_>) -> sqlx::Result<Option<String>> {
     let provider = sqlx::query_scalar!("SELECT ai_provider FROM bot_settings WHERE id = 1")
         .fetch_optional(executor)

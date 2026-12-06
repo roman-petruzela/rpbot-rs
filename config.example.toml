@@ -19,8 +19,8 @@ keep_days = 14
 [database]
 # SQLite database file. The file and its directory are created on first start.
 path = "data/rpbot.db"
-# Directory for snapshots created by /backup.
-backup_dir = "data/backups"
+# Directory for snapshots created by /admin bot backup.
+backup_dir = "data/admin bot backups"
 
 [music]
 # yt-dlp finds the audio stream of a URL or a YouTube search. Install it (and a JS runtime such
@@ -39,13 +39,13 @@ max_queue = 100
 [ai]
 # Without any [ai.providers.*] section AI is off and the bot does not need the
 # Message Content intent. With providers, enable "Message Content Intent" in the Developer Portal.
-# Provider used until the bot owner switches it with /aiconfig provider.
+# Provider used until the bot owner switches it with /admin bot provider.
 default_provider = "gemini"
 system_prompt = "You are a friendly Discord bot. Keep responses concise and useful."
 # Earlier channel messages sent as context: not older than history_hours, at most history_messages (1-100).
 history_hours = 12
 history_messages = 50
-# Probability (0-1) of an unprompted reply in channels set to "Občas i bez zmínky" (/aiconfig channel add).
+# Probability (0-1) of an unprompted reply in channels set to "Občas i bez zmínky" (/admin ai channel-add).
 auto_reply_chance = 0.2
 # Minimum seconds between two AI replies in one channel.
 min_interval_secs = 6
@@ -54,7 +54,7 @@ timeout_secs = 35
 # Retries of one model after a temporary error (rate limit, server error).
 max_retries = 2
 
-# One section per provider; the name after "providers." is what /aiconfig provider shows.
+# One section per provider; the name after "providers." is what /admin bot provider shows.
 # kind: gemini | anthropic | openai (OpenAI chat completions, also OpenRouter, Ollama, llama.cpp).
 # API keys are read from the environment variable named in api_key_env (put them into .env).
 # [ai.providers.gemini]

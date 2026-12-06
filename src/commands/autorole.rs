@@ -9,13 +9,8 @@ use crate::guild_log;
 use crate::i18n::{self, t};
 
 /// Role, kterou automaticky dostane každý nový člen.
-// Permissions and guild_only are inherited by the subcommands.
 #[poise::command(
     slash_command,
-    category = "admin",
-    guild_only,
-    required_permissions = "ADMINISTRATOR",
-    default_member_permissions = "ADMINISTRATOR",
     subcommands("autorole_show", "autorole_set", "autorole_off"),
     subcommand_required
 )]
